@@ -185,6 +185,13 @@ STATE_REASON = {
     'great_deal_of_stress': 'under great stress',
 }
 
+# how an intriguer tried to win someone over ("..., using threats")
+INTRIGUE_METHOD = {
+    'intimidate': 'threats', 'bribe': 'bribery', 'flatter': 'flattery', 'religious sympathy': 'an appeal to shared faith',
+    'precedence': 'rank', 'blackmail over embezzlement': 'blackmail', 'revenge on grudge': 'an old grudge',
+    'offer immortality': 'a promise of immortality',
+}
+
 BATTLE_SUB = {
     'attacked': '{a} attacked {b}', 'scuffle': '{a} and {b} got into a scuffle',
     'confront': '{a} confronted {b}', 'happen upon': '{a} happened upon {b}',
@@ -595,12 +602,16 @@ def narrate(w, e):
         return '%s replaced a structure in %s.' % (E(g(e, 'civ_id')) or 'Someone', S(g(e, 'site_id')) or 'a site')
 
     if t == 'create entity position':
-        h = H(g(e, 'histfig')) or 'Someone'
+        h = H(g(e, 'histfig'))
         civ = E(g(e, 'civ')) or 'a group'
         pos = g(e, 'position') or 'a new position'
-        reason = {'force': ' by force', 'wave_of_popular_support': ' on a wave of popular support',
+        r = str(g(e, 'reason') or '')
+        reason = {'force': ' by force', 'threat_of_violence': ' under threat of violence',
+                  'force_of_argument': ' by force of argument', 'wave_of_popular_support': ' on a wave of popular support',
                   'collaboration': ' through collaboration', 'as_a_matter_of_course': ' as a matter of course'}.get(
-            str(g(e, 'reason')), (' (%s)' % nice(g(e, 'reason'))) if g(e, 'reason') else '')
+            r, (' by ' + nice(r)) if r else '')
+        if not h:
+            return 'The position of %s was created in %s%s.' % (pos, civ, reason)
         return '%s created the position of %s in %s%s.' % (h, pos, civ, reason)
 
     if t == 'assume identity':
@@ -746,8 +757,12 @@ def narrate(w, e):
 
     if t == 'failed intrigue corruption':
         a, b = H(g(e, 'corruptor_hfid')) or 'Someone', H(g(e, 'target_hfid')) or 'someone'
-        act = nice(g(e, 'action'))
-        return '%s tried and failed to corrupt %s%s%s.' % (a, b, (' (to %s)' % act) if act else '', loc)
+        pos = w.pro(ival(g(e, 'corruptor_hfid')), 'pos') if H(g(e, 'corruptor_hfid')) else 'their'
+        act = {'bribe official': 'get %s to take bribes', 'induce to embezzle': 'talk %s into embezzling',
+               'corrupt in place': 'turn %s into a secret agent', 'bring into network': 'draw %s into ' + pos + ' network'}.get(
+            str(g(e, 'action')), 'corrupt %s')
+        how = INTRIGUE_METHOD.get(str(g(e, 'method')), nice(g(e, 'method')))
+        return '%s tried to %s%s%s, but failed.' % (a, act % b, loc, (', using ' + how) if how else '')
 
     if t == 'hf convicted':
         h = H(g(e, 'convicted_hfid')) or 'Someone'
@@ -885,8 +900,68 @@ def narrate(w, e):
 
     if t == 'hf confronted':
         h = H(g(e, 'hfid')) or 'Someone'
-        reasons = ', '.join(nice(r) for r in as_list(e.get('reason')))
-        return '%s aroused %s%s%s.' % (h, nice(g(e, 'situation')) or 'suspicion', (' (for being %s)' % reasons) if reasons else '', loc)
+        why = join_names([{'ageless': 'for never growing older', 'murder': 'over a murder'}.get(str(r), 'over ' + nice(r))
+                          for r in as_list(e.get('reason')) if r])
+        return '%s aroused %s%s%s.' % (h, nice(g(e, 'situation')) or 'suspicion', (' ' + why) if why else '', loc)
+
+    if t == 'hf interrogated':
+        tgt, tid = H(g(e, 'target_hfid')) or 'Someone', ival(g(e, 'target_hfid'))
+        who = H(g(e, 'interrogator_hfid'))
+        ent = E(g(e, 'arresting_enid'))
+        s = '%s was %s%s' % (tgt, 'recognized and arrested' if e.get('wanted_and_recognized') is not None else 'arrested',
+                             (' by ' + ent) if ent else '')
+        named = [H(x) for x in as_list(e.get('implicated_hfid'))]
+        named = [x for x in named if x]
+        he = w.pro(tid, 'sub') if H(g(e, 'target_hfid')) else 'they'
+        if named:
+            s += '. Under interrogation%s, %s named %s' % ((' by ' + who) if who else '', he, join_names(named))
+        elif e.get('held_firm_in_interrogation') is not None:
+            s += '. Despite being interrogated%s, %s revealed nothing' % ((' by ' + who) if who else '', he)
+        elif who:
+            s += ' and interrogated by %s' % who
+        return s + '.'
+
+    if t == 'hf does interaction':
+        doer = H(g(e, 'doer_hfid', 'doer')) or 'Someone'
+        tgt = H(g(e, 'target_hfid', 'target')) or 'someone'
+        act = str(g(e, 'interaction_action') or '').strip()
+        if act and loc:  # the place leads, so it isn't read as part of the curse ("...every full moon in X")
+            verb, _, rest = act.partition(' ')
+            sep = ', ' if rest.split(' ', 1)[0].endswith('ing') else ' '
+            return 'In %s, %s %s %s%s.' % (loc[len(' in '):], doer, verb, tgt, (sep + rest) if rest else '')
+        if act:
+            # DF phrases these as "cursed to prowl the night..." / "bit passing on the ... curse": the target goes after the verb
+            verb, _, rest = act.partition(' ')
+            if rest.split(' ', 1)[0].endswith('ing'):
+                rest = ', ' + rest
+            elif rest:
+                rest = ' ' + rest
+            return '%s %s %s%s%s.' % (doer, verb, tgt, rest, loc)
+        kind = str(g(e, 'interaction') or '').upper()
+        verb = 'bit' if 'BITE' in kind else 'cursed' if 'CURSE' in kind else 'worked a power upon'
+        return '%s %s %s%s.' % (doer, verb, tgt, loc)
+
+    if t == 'hf profaned structure':
+        h = H(g(e, 'hist_fig_id', 'histfig')) or 'Someone'
+        stn = w.structure_name(g(e, 'site_id', 'site'), g(e, 'structure_id', 'structure'))
+        s = S(g(e, 'site_id', 'site'))
+        return '%s profaned %s%s.' % (h, stn or 'a holy place', (' in ' + s) if s else '')
+
+    if t == 'modified building':
+        h = H(g(e, 'modifier_hfid')) or 'Someone'
+        stn = w.structure_name(g(e, 'site_id'), g(e, 'structure_id')) or 'a building'
+        s = S(g(e, 'site_id'))
+        at = (' in ' + s) if s else ''
+        mod = nice(g(e, 'modification'))
+        if mod == 'improved fortifications':
+            return '%s improved the fortifications of %s%s.' % (h, stn, at)
+        return '%s added %s to %s%s.' % (h, a_an(mod) if mod else 'a new wing', stn, at)
+
+    if t == 'hf viewed artifact':
+        return '%s viewed %s%s.' % (H(g(e, 'hist_fig_id', 'histfig')) or 'Someone', A(g(e, 'artifact_id')) or 'an artifact', loc)
+
+    if t == 'holy city declaration':
+        return '%s declared %s a holy city.' % (E(g(e, 'religion_id')) or 'A religion', S(g(e, 'site_id')) or 'a site')
 
     if t == 'hf preach':
         return '%s preached%s, setting %s against %s.' % (H(g(e, 'speaker_hfid')) or 'Someone',
@@ -926,10 +1001,11 @@ def narrate(w, e):
     if t == 'entity equipment purchase':
         return None
 
-    # generic fallback: readable dump of the type
+    # fallback for event types this reader doesn't know yet: say plainly what was recorded, not a raw type name
     actors = [H(v) for k, v in e.items() if 'hfid' in k and not isinstance(v, (list, dict))]
     actors = [a for a in actors if a]
-    return '%s: %s%s.' % (title(t), join_names(actors) or 'an event occurred', loc)
+    what = re.sub(r'^hfs? ', '', t) or 'event'
+    return '%s took part in an event recorded as "%s"%s.' % (join_names(actors) or 'Someone', what, loc)
 
 
 def rel_sentence(w, r):
