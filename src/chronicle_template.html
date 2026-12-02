@@ -324,7 +324,12 @@ function entityPage(k, id) {
     head += `<p class="meta">${esc(cap((o.x === 'm' ? 'male ' : o.x === 'f' ? 'female ' : '') + o.r))} · ${life}${o.k ? ` · ${o.k} kills` : ''}${o.god ? ' · deity' : ''}${o.dk ? ` · <a href="#dark">${esc(o.dk.map(darkLabel).join(', '))}</a>` : ''}</p>`;
     if (RANK.has(String(id))) head += `<p class="meta"><a href="#top">#${RANK.get(String(id)).toLocaleString()} most compelling</a> of ${RANKED.length.toLocaleString()}: ${esc(whyText(o))}</p>`;
     act = activityBand(o.ev, 1, [o.b, o.d]);
-    if (o.fam) { vis += `<h2>Family</h2><div class="scroll tree" id="tree"></div><p class="meta">Dashed outlines are the dead; dashed lines are former marriages, dotted lines parents who never married. Children hang below the partner they had them with. Click anyone to visit them.</p>`; after.push(() => { familyTree($('#tree'), id); document.fonts?.ready.then(() => { if ($('#tree')) familyTree($('#tree'), id); }); }); }
+    if (o.fam) {
+      vis += fold('fam', 'Family', '', `<div class="scroll tree" id="tree"></div><p class="meta">Dashed outlines are the dead; dashed lines are former marriages, dotted lines parents who never married. Children hang below the partner they had them with. Click anyone to visit them.</p>`, true);
+      // the tree measures itself, so it's drawn only while its section is open
+      const draw = () => { const d = $('details[data-fold=fam]'); if (d && d.open && $('#tree')) familyTree($('#tree'), id); };
+      after.push(() => { draw(); document.fonts?.ready.then(draw); const d = $('details[data-fold=fam]'); if (d) d.addEventListener('toggle', draw); });
+    }
     vis += victimsView(o);
     vis += intrigueView(o); after.push(wireFolds); after.push(() => document.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { document.querySelectorAll('#' + b.dataset.more + ' tr.more').forEach(r => r.classList.remove('more')); b.parentNode.style.display = 'none'; }));
   } else if (k === 's') {
@@ -652,20 +657,22 @@ function chainView(a) {
 function victimsView(f) {
   if (!f.kr) return '';
   const items = Object.entries(f.kr).sort((a, b) => b[1] - a[1]).map(([r, n]) => [r, n, 0]);
-  return `<h2>${f.k} slain</h2><div class="kills">${barRows(items, items[0][1], 'var(--c)')}</div>`;
+  return fold('kr', 'Slain', f.k, `<div class="kills">${barRows(items, items[0][1], 'var(--c)')}</div>`, true);
 }
 function intrigueView(f) {
   let h = '';
   const alive = f.d < 0;
   const table = (id, head, rows) => `<div class="scroll"><table class="list" id="${id}"><thead><tr>${head.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr${i >= 12 ? ' class="more"' : ''}>${r.map(c => `<td>${tok(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${rows.length > 12 ? `<div class="ctrl"><button class="btn" data-more="${id}">Show all ${rows.length}</button></div>` : ''}`;
-  // each section folds; whether it's open is remembered per section, closed until first opened
-  const fold = (key, title, n, body) => `<details class="fold" data-fold="${key}"${foldOpen(key) ? ' open' : ''}><summary><h2>${title}<span class="cnt">${n}</span></h2></summary>${body}</details>`;
   if (f.pl) h += fold('pl', 'Schemes', f.pl.length, `<p class="meta">${alive ? 'In motion as the chronicle ends' : 'Unfinished at death'}</p><ul class="schemes">${f.pl.map(p => `<li>${tok(p)}</li>`).join('')}</ul>`);
   if (f.net) h += fold('net', 'Their web', f.net.length, `<p class="meta">Whom they ${alive ? 'deal' : 'dealt'} with in their intrigues, and how</p>` + table('net', ['Who', 'Seen as', 'Means to'], f.net));
   if (f.ties) h += fold('ties', 'Friends, rivals and feelings', f.ties.length, `<p class="meta">Bonds formed in life, and how they ${alive ? 'feel' : 'felt'} about the people they knew</p>` + table('ties', ['Who', 'Bond', 'Feelings', 'Notes'], f.ties));
   return h;
 }
-function foldOpen(key) { try { return localStorage.getItem('dfl-fold-' + key) === '1'; } catch (e) { return false; } }
+// figure-page sections fold; whether each is open is remembered per kind of section
+function fold(key, title, n, body, openByDefault) {
+  return `<details class="fold" data-fold="${key}"${foldOpen(key, openByDefault) ? ' open' : ''}><summary><h2>${title}${n !== '' ? `<span class="cnt">${n}</span>` : ''}</h2></summary>${body}</details>`;
+}
+function foldOpen(key, dflt) { try { const v = localStorage.getItem('dfl-fold-' + key); return v === null ? !!dflt : v === '1'; } catch (e) { return !!dflt; } }
 function wireFolds() {
   document.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggle', () => { try { localStorage.setItem('dfl-fold-' + d.dataset.fold, d.open ? '1' : '0'); } catch (e) {} }));
 }
