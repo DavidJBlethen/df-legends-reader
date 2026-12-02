@@ -14,6 +14,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC, DIST = os.path.join(ROOT, 'src'), os.path.join(ROOT, 'dist')
 PYODIDE = os.path.join(ROOT, 'node_modules', 'pyodide')
 ENGINE_FILES = ['pyodide.js', 'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json']
+# true of the standalone Reader (engine fetched from the CDN), not of the site (engine bundled)
+ENGINE_DOWNLOAD_NOTE = ' The first run also downloads the reading engine (about 10 MB).'
 
 
 def main():
@@ -42,7 +44,9 @@ def main():
     site = os.path.join(DIST, 'site')
     shutil.rmtree(site, ignore_errors=True)
     os.makedirs(os.path.join(site, 'pyodide'))
-    open(os.path.join(site, 'index.html'), 'w', encoding='utf-8').write(reader)
+    if ENGINE_DOWNLOAD_NOTE not in reader:
+        sys.exit('build.py: the engine-download note in chronicle_template.html changed; update ENGINE_DOWNLOAD_NOTE')
+    open(os.path.join(site, 'index.html'), 'w', encoding='utf-8').write(reader.replace(ENGINE_DOWNLOAD_NOTE, ''))
     for f in ENGINE_FILES:
         shutil.copy(os.path.join(PYODIDE, f), os.path.join(site, 'pyodide', f))
     # some hosts (claude.ai artifacts among them) will not serve .zip files, so the
