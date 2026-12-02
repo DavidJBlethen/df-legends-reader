@@ -314,7 +314,7 @@ function entityPage(k, id) {
     const life = o.d >= 0 ? `${o.b < -1 ? 'before time' : o.b}–${o.d}` : `born ${o.b < -1 ? 'before time' : o.b}, living`;
     head += `<p class="meta">${esc(cap((o.x === 'm' ? 'male ' : o.x === 'f' ? 'female ' : '') + o.r))} · ${life}${o.k ? ` · ${o.k} kills` : ''}${o.god ? ' · deity' : ''}</p>`;
     act = activityBand(o.ev, 1, [o.b, o.d]);
-    if (o.fam) { vis += `<h2>Family</h2><div class="scroll tree" id="tree"></div><p class="meta">Dashed outlines are the dead; dashed lines are former marriages. Click anyone to visit them.</p>`; after.push(() => { familyTree($('#tree'), id); document.fonts?.ready.then(() => { if ($('#tree')) familyTree($('#tree'), id); }); }); }
+    if (o.fam) { vis += `<h2>Family</h2><div class="scroll tree" id="tree"></div><p class="meta">Dashed outlines are the dead; dashed lines are former marriages, dotted lines parents who never married. Children hang from the line to their other parent. Click anyone to visit them.</p>`; after.push(() => { familyTree($('#tree'), id); document.fonts?.ready.then(() => { if ($('#tree')) familyTree($('#tree'), id); }); }); }
     vis += victimsView(o);
   } else if (k === 's') {
     head += `<p class="meta">${esc(cap(o.t || 'site'))}${o.rc ? ' · ' + esc(o.rc) : ''}${o.xy ? ` · at ${o.xy[0]}, ${o.xy[1]}` : ''}</p>`;
@@ -421,7 +421,7 @@ function mapLegend() {
 function familyTree(el, id) {
   const F = D.figs, me = F[id], fam = me.fam || {};
   const fm = i => (F[i] && F[i].fam) || {};
-  const NW = 158, NH = 52, GX = 12, GY = 46;
+  const NW = 158, NH = 52, GX = 12, GY = 46, PG = 20;
   const rows = [];
   const par = [fam.fa, fam.mo].filter(i => F[i] !== undefined);
   const gp = [];
@@ -432,22 +432,48 @@ function familyTree(el, id) {
   const SIBMAX = 4, KIDMAX = 8;
   const moreSibs = Math.max(0, sibs.length - SIBMAX); sibs = sibs.slice(0, SIBMAX);
   const sps = [...(fam.sp || []), ...(fam.xs || [])].filter(i => F[i]);
-  let kids = (fam.ch || []).filter(i => F[i]).sort((a, b) => F[a].b - F[b].b);
-  const moreKids = Math.max(0, kids.length - KIDMAX); kids = kids.slice(0, KIDMAX);
+  // children are grouped by their other parent and hang from the line to that parent; parents never
+  // recorded as married (common for couples from before history began) still appear, as co-parents
+  const other = k => { const kf = fm(k), o = [kf.fa, kf.mo].find(p => p !== undefined && String(p) !== String(id) && F[p]); return o === undefined ? null : String(o); };
+  const allKids = (fam.ch || []).filter(i => F[i]).sort((a, b) => F[a].b - F[b].b);
+  const spSet = new Set(sps.map(String)), cps = [];
+  for (const k of allKids) { const o = other(k); if (o !== null && !spSet.has(o) && !cps.includes(o)) cps.push(o); }
+  const partners = [...sps.map(String), ...cps];
+  const groups = [null, ...partners].map(p => ({p, kids: allKids.filter(k => other(k) === p)})).filter(g => g.kids.length);
+  const perGroup = Math.max(2, Math.floor(KIDMAX / Math.max(1, groups.length)));
+  const kidRow = [];
+  for (const g of groups) {
+    const more = Math.max(0, g.kids.length - perGroup);
+    g.nodes = [...g.kids.slice(0, perGroup).map(k => ({id: k, kind: 'kid'})), ...(more ? [{more, kind: 'kid'}] : [])];
+    kidRow.push(...g.nodes);
+  }
   if (gp.length) rows.push(gp.map(o => ({...o, kind: 'gp'})));
   if (par.length) rows.push(par.map(p => ({id: p, kind: 'p'})));
-  const mid = [...sibs.map(s => ({id: s, kind: 'sib'})), ...(moreSibs ? [{more: moreSibs, kind: 'sib'}] : []), {id, kind: 'me'}, ...sps.map(s => ({id: s, kind: 'sp', former: !(fam.sp || []).includes(s)}))];
+  const mid = [...sibs.map(s => ({id: s, kind: 'sib'})), ...(moreSibs ? [{more: moreSibs, kind: 'sib'}] : []), {id, kind: 'me'}, ...sps.map(s => ({id: s, kind: 'sp', former: !(fam.sp || []).includes(s)})), ...cps.map(c => ({id: c, kind: 'cp'}))];
   rows.push(mid);
-  if (kids.length) rows.push([...kids.map(k => ({id: k, kind: 'kid'})), ...(moreKids ? [{more: moreKids, kind: 'kid'}] : [])]);
-  if (rows.length === 1 && !sps.length) { el.innerHTML = '<p class="empty">No family is recorded.</p>'; return; }
+  if (kidRow.length) rows.push(kidRow);
+  if (rows.length === 1 && !partners.length) { el.innerHTML = '<p class="empty">No family is recorded.</p>'; return; }
   // the person's own row sets the axis; every other row is centred over or under them
   const meRow = rows.indexOf(mid), meIdx = mid.findIndex(n => n.kind === 'me');
   const axis = meIdx * (NW + GX) + NW / 2;
   const pos = new Map();
   rows.forEach((r, ri) => {
     const rw = r.length * (NW + GX) - GX, x0 = ri === meRow ? 0 : axis - rw / 2;
-    r.forEach((n, i) => { n.x = x0 + i * (NW + GX); n.y = 2 + ri * (NH + GY); if (n.id !== undefined) pos.set(n.kind + n.id, n); });
+    let pad = 0; // partners sit a little farther apart, leaving room for their children's lines to drop
+    r.forEach((n, i) => { if (n.kind === 'sp' || n.kind === 'cp') pad += PG; n.x = x0 + i * (NW + GX) + pad; n.y = 2 + ri * (NH + GY); if (n.id !== undefined) pos.set(n.kind + n.id, n); });
   });
+  const meN = pos.get('me' + id), nP = partners.length;
+  const pNode = p => pos.get('sp' + p) || pos.get('cp' + p);
+  // each partner gets its own line out of the person's box; later (farther) partners' lines run higher,
+  // so a child's drop line never crosses the line to another partner
+  const pY = i => meN.y + NH / 2 + (nP > 1 ? ((nP - 1) / 2 - i) * Math.min(10, (NH - 16) / (nP - 1)) : 0);
+  // children with no other parent on record drop from the person; the rest from the gap just before their other parent
+  const dropX = g => g.p === null ? meN.x + NW / 2 : pNode(g.p).x - (GX + PG) / 2;
+  let right = -Infinity;
+  for (const g of groups) { // each family under its own drop line, families left to right with a wider gap between them
+    const w = g.nodes.length * (NW + GX) - GX, x0 = Math.max(dropX(g) - w / 2, right + 3 * GX);
+    g.nodes.forEach((n, i) => n.x = x0 + i * (NW + GX)); right = x0 + w;
+  }
   const all = rows.flat(), minX = minOf(all.map(n => n.x)), maxX = maxOf(all.map(n => n.x + NW));
   all.forEach(n => n.x += 2 - minX);
   const width = maxX - minX + 4, height = rows.length * (NH + GY) - GY + 4;
@@ -461,14 +487,20 @@ function familyTree(el, id) {
   };
   if (gp.length) for (const p of par) { const g2 = gp.filter(o => String(o.kid) === String(p)).map(o => pos.get('gp' + o.id)).filter(Boolean); const pn = pos.get('p' + p); if (g2.length && pn) elbow(g2.map(n => C(n)[0]), g2[0].y + NH, [pn]); }
   if (par.length) { const pn = par.map(p => pos.get('p' + p)); const kidsRow = mid.filter(n => n.kind === 'sib' || n.kind === 'me'); elbow(pn.map(n => C(n)[0]), pn[0].y + NH, kidsRow); }
-  const meN = pos.get('me' + id);
-  for (const s of sps) { const sn = pos.get('sp' + s); lines += `<path d="M${meN.x + NW},${meN.y + NH / 2} H${sn.x}" ${!(fam.sp || []).includes(s) ? 'stroke-dasharray="4 4"' : ''}/>`; }
-  if (kids.length) elbow([C(meN)[0]], meN.y + NH, rows[rows.length - 1]);
+  partners.forEach((p, i) => { const n = pNode(p); lines += `<path d="M${meN.x + NW},${pY(i)} H${n.x}"${n.kind === 'cp' ? ' stroke-dasharray="1.5 3"' : n.former ? ' stroke-dasharray="4 4"' : ''}/>`; });
+  if (groups.length) { // later families' bars run higher, so no child's line crosses another family's bar
+    const top = kidRow[0].y, G = groups.length, step = G > 1 ? Math.min(10, (GY - 16) / (G - 1)) : 0;
+    groups.forEach((g, gi) => {
+      const x = dropX(g), yb = meN.y + NH + GY / 2 + ((G - 1) / 2 - gi) * step;
+      lines += `<path d="M${x},${g.p === null ? meN.y + NH : pY(partners.indexOf(g.p))} V${yb}"/>`;
+      for (const n of g.nodes) lines += `<path d="M${x},${yb} H${n.x + NW / 2} V${top}"/>`;
+    });
+  }
   const node = n => {
     if (n.more) return `<g transform="translate(${n.x},${n.y})"><rect width="${NW}" height="${NH}" rx="6" fill="none" stroke="var(--rule)"/><text x="${NW / 2}" y="${NH / 2 + 5}" text-anchor="middle" class="ft2">and ${n.more} more</text></g>`;
     const f = F[n.id], dead = f.d >= 0;
     const yrs = f.b < -1 ? (dead ? 'ancient–' + f.d : 'ancient') : dead ? `${f.b}–${f.d}` : `b. ${f.b}`;
-    const tag = {gp: 'grandparent', p: f.x === 'f' ? 'mother' : f.x === 'm' ? 'father' : 'parent', sib: 'sibling', sp: n.former ? 'ex-spouse' : 'spouse', kid: 'child', me: ''}[n.kind];
+    const tag = {gp: 'grandparent', p: f.x === 'f' ? 'mother' : f.x === 'm' ? 'father' : 'parent', sib: 'sibling', sp: n.former ? 'ex-spouse' : 'spouse', cp: 'co-parent', kid: 'child', me: ''}[n.kind];
     // race only when it differs from the person the tree is about
     const line2 = [n.kind === 'me' || f.r !== me.r ? f.r : '', yrs, tag].filter(Boolean).join(' · ');
     const inner = NW - 20;

@@ -37,7 +37,8 @@ or `--json data.json` for the narrated data.
 
 - **Biographies** for every figure: family, marriages, children, gods, offices, ambitions, false identities,
   skills and kills, then their life year by year, every event written as a sentence.
-- **Family trees** spanning grandparents to children, every box a link.
+- **Family trees** spanning grandparents to children, every box a link, with each child shown under the
+  partner they had them with (unmarried co-parents included).
 - **A world map** drawn from the export's terrain, rivers, roads and peaks, every site coloured by its people.
   Site, realm and war pages zoom in to what matters.
 - **Battles** with each side's forces and losses; **wars** with a timeline of their battles and a map of where
