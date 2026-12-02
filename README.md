@@ -46,6 +46,9 @@ or `--json data.json` for the narrated data.
   in, the dream or prayer behind a poem, the foe a weapon was named for, and the toll of each persecution.
 - **Family trees** spanning grandparents to children, every box a link, with each child shown under the
   partner they had them with (unmarried co-parents included).
+- **Loves and children over time**: a timeline for each figure with a lane per partner (lovers, marriages,
+  divorces, deaths), every child a dot on the lane of the partner they had them with, and friendships and
+  grudges as they formed.
 - **The most compelling lives**, ranked: everyone is scored on power seized or lost, intrigue, curses and dark
   powers, captivity, violence, tragedy and lasting works, with a bonus for lives that touch several of these,
   and each says why it ranks where it does.

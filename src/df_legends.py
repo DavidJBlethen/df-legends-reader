@@ -1375,6 +1375,100 @@ def fig_summary(w, hid, f, kills, held):
     return ' '.join(parts)
 
 
+# ---- a figure's loves and children over time, for the relationship timeline ----
+def pair_index(w):
+    """Years of the events that start and end bonds between two figures, keyed by frozenset({a, b})."""
+    wed, split, love, unlove, bonds = {}, {}, {}, {}, collections.defaultdict(list)
+    for e in w.events.values():
+        t = e.get('type')
+        if t in ('add hf hf link', 'remove hf hf link'):
+            a, b = str(g(e, 'hfid', 'hf')), str(g(e, 'hfid_target', 'hf_target'))
+            k = frozenset((a, b))
+            y = ival(e.get('year'))
+            if t == 'add hf hf link' and e.get('link_type') == 'spouse':
+                wed.setdefault(k, y)
+            elif t == 'remove hf hf link' and e.get('link_type') in (None, 'spouse'):
+                split.setdefault(k, y)
+    for r in w.rels:
+        a, b, y, rel = str(r.get('source_hf')), str(r.get('target_hf')), ival(r.get('year')), r.get('relationship')
+        k = frozenset((a, b))
+        if rel == 'lover':
+            love.setdefault(k, y)
+        elif rel == 'former_lover':
+            unlove.setdefault(k, y)
+        elif rel in BOND:
+            for x, o in ((a, b), (b, a)):
+                bonds[x].append([int(o), y, BOND[rel]])
+    return wed, split, love, unlove, bonds
+
+
+def fig_timeline(w, h, f, idx):
+    """{'p': [[partner, [[kind, start, end, how_it_ended], ...]], ...], 'k': [[child, born, died, other parent]], 'b': bonds}.
+    kind: m married, x married then divorced, l lovers. start None = before records began.
+    how it ended: d partner died, s this figure died, v divorced, p parted (lovers), None still going."""
+    wed, split, love, unlove, bonds = idx
+    me = str(h)
+    my_d = ival(f.get('death_year'))
+    links = collections.defaultdict(set)
+    for l in as_list(f.get('hf_link')):
+        if isinstance(l, dict) and str(l.get('hfid')) in w.figs:
+            links[l.get('link_type')].add(str(l.get('hfid')))
+    kids = []
+    for c in links['child']:
+        cf = w.figs[c]
+        other = [str(l.get('hfid')) for l in as_list(cf.get('hf_link'))
+                 if isinstance(l, dict) and l.get('link_type') in ('mother', 'father') and str(l.get('hfid')) != me]
+        o = other[0] if other and other[0] in w.figs else None
+        kids.append([int(c), ival(cf.get('birth_year')), ival(cf.get('death_year')), int(o) if o else -1])
+    kids.sort(key=lambda k: k[1])
+    partners = list(dict.fromkeys(sorted(links['spouse']) + sorted(links['former spouse']) + sorted(links['deceased spouse'])
+                                  + sorted(links['lover']) + [str(k[3]) for k in kids if k[3] >= 0]))
+    for k in love:
+        if me in k and len(k) == 2:
+            o = next(x for x in k if x != me)
+            if o in w.figs and o not in partners:
+                partners.append(o)
+    rows = []
+    for p in partners:
+        k = frozenset((me, p))
+        pd = ival(w.figs[p].get('death_year'))
+
+        def ends(after):
+            """The first death after `after`, as (year, how)."""
+            cands = [(y, how) for y, how in ((pd, 'd'), (my_d, 's')) if y >= 0 and (after is None or y >= after)]
+            return min(cands) if cands else (None, None)
+        segs = []
+        married = p in links['spouse'] or p in links['former spouse'] or p in links['deceased spouse'] or k in wed
+        ms = wed.get(k)
+        if k in love:
+            ls = love[k]
+            if married and ms is not None and ms >= ls:
+                segs.append(['l', ls, ms, None])
+            elif not married:
+                le = unlove.get(k)
+                if le is not None and le >= ls:
+                    segs.append(['l', ls, le, 'p'])
+                else:
+                    y, how = ends(ls)
+                    segs.append(['l', ls, y, how])
+        if married:
+            dv = split.get(k) if p in links['former spouse'] else None
+            if dv is not None and (ms is None or dv >= ms):
+                segs.append(['x', ms, dv, 'v'])
+            else:
+                y, how = ends(ms)
+                segs.append(['m', ms, y, how])
+        rows.append([int(p), segs])
+    out = {}
+    if rows:
+        out['p'] = rows
+    if kids:
+        out['k'] = kids
+    if bonds.get(me):
+        out['b'] = sorted(bonds[me], key=lambda b: b[1])
+    return {'rt': out} if 'p' in out or 'k' in out else {}
+
+
 # ---- homes, schemes, and how a figure sees others (legends_plus figure records) ----
 HOME = {  # link type -> (living, dead) verb phrase before the place
     'lair': ('makes %s lair in', 'made %s lair in'), 'seat of power': ('holds court at', 'held court at'),
@@ -1851,6 +1945,7 @@ def build(w, log=print):
         if h >= 0:
             held[h].append(w.A(aid))
     figs = {}
+    pairs = pair_index(w)
     for hid, f in w.figs.items():
         h = int(hid)
         figs[h] = {'n': w.fig_name(h), 'r': w.fig_race(h), 'x': w.fig_sex(h),
@@ -1864,6 +1959,7 @@ def build(w, log=print):
         if victims.get(h):
             figs[h]['kr'] = dict(victims[h].most_common(12))
         figs[h].update(fig_intrigue(w, h, f))
+        figs[h].update(fig_timeline(w, h, f, pairs))
         figs[h]['ev'] = [i for i in figs[h]['ev']]
     log('  wrote %d biographies' % len(figs))
     # --- the most compelling lives, and curses and dark powers ---
