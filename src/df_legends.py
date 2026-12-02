@@ -191,6 +191,47 @@ INTRIGUE_METHOD = {
     'precedence': 'rank', 'blackmail over embezzlement': 'blackmail', 'revenge on grudge': 'an old grudge',
     'offer immortality': 'a promise of immortality',
 }
+# An intrigue attempt records the target's trait, value and feeling that weighed most, each with its rating and
+# whether it helped (modifier > 0) or hindered (< 0) the attempt.
+SWAY_VALUE = {'law': ('little regard for the law', 'respect for the law'), 'power': ('disdain for power', 'hunger for power')}
+SWAY_FACET = {'fearlessness': ('timidity', 'fearlessness'), 'greed': ('lack of greed', 'greed'), 'vanity': ('modesty', 'vanity')}
+SWAY_FEEL = {'fear': ('lack of fear of', 'fear of'), 'trust': ('distrust of', 'trust in'), 'love': ('dislike of', 'fondness for'),
+             'respect': ('lack of respect for', 'respect for'), 'loyalty': ('disloyalty to', 'loyalty to')}
+
+
+def sway(e, corruptor):
+    """What tipped an intrigue attempt: ([phrases that helped], [phrases that hindered])."""
+    helped, hindered = [], []
+    for key, table in (('top_value', SWAY_VALUE), ('top_facet', SWAY_FACET), ('top_relationship_factor', SWAY_FEEL)):
+        v = str(e.get(key) or '')
+        if not v:
+            continue
+        rating, mod = ival(e.get(key.replace('_factor', '') + '_rating'), 0), ival(e.get(key.replace('_factor', '') + '_modifier'), 0)
+        if not mod:
+            continue
+        low, high = table.get(v, ('weak ' + nice(v), nice(v)))
+        if table is SWAY_FACET:
+            phrase = high if rating >= 50 else low
+        else:
+            phrase = high if rating > 0 else low
+        if table is SWAY_FEEL:
+            phrase += ' ' + corruptor
+        (helped if mod > 0 else hindered).append(phrase)
+    return helped, hindered
+
+
+def circumstance(w, c):
+    """A thing recorded as happening 'during' something: a war, a fight, a death."""
+    if not isinstance(c, dict):
+        return ''
+    ty = str(c.get('type', ''))
+    if ty == 'histeventcollection':
+        col = w.C(c.get('hist_event_collection'))
+        return (' during ' + col) if col else ''
+    who = w.H(c.get(ty))
+    if who and ty in ('defeated', 'murdered'):
+        return ' after %s %s' % ('defeating' if ty == 'defeated' else 'murdering', who)
+    return ''
 
 BATTLE_SUB = {
     'attacked': '{a} attacked {b}', 'scuffle': '{a} and {b} got into a scuffle',
@@ -612,7 +653,15 @@ def narrate(w, e):
         h = H(g(e, 'hist_figure_id')) or 'Someone'
         wc = w.written.get(str(g(e, 'wc_id')), {})
         form = nice(wc.get('form') or wc.get('type') or 'work')
-        return '%s wrote %s, %s%s.' % (h, w.W(g(e, 'wc_id')) or 'a work', a_an(form), loc)
+        c, who = str(g(e, 'circumstance') or ''), H(g(e, 'circumstance_id'))
+        why = {'nightmare': ' after a nightmare', 'dream': ' after a dream',
+               'pray to hf': (' after praying to ' + who) if who else ' after a prayer',
+               'dream about hf': (' after dreaming of ' + who) if who else ' after a dream',
+               'is entity subordinate': ''}.get(c, (' after ' + nice(c)) if c else '')
+        hon = H(g(e, 'reason_id'))
+        if g(e, 'reason') == 'glorify hf' and hon:
+            why += (', to glorify ' if why else ' to glorify ') + hon
+        return '%s wrote %s, %s%s%s.' % (h, w.W(g(e, 'wc_id')) or 'a work', a_an(form), loc, why)
 
     if t == 'creature devoured':
         eater = H(g(e, 'eater'), race=True) or 'a creature'
@@ -647,10 +696,11 @@ def narrate(w, e):
         mat = nice(g(e, 'mat'))
         thing = a_an((mat + ' ' if mat else '') + item) if g(e, 'item_type') else 'an item'
         ent = E(g(e, 'entity'))
-        s = '%s stole %s' % (thief or 'Someone', thing)
+        verb = {'looted': 'looted', 'recovered': 'recovered'}.get(str(g(e, 'theft_method')), 'stole')
+        s = '%s %s %s' % (thief or 'Someone', verb, thing)
         if ent:
             s += ' from %s' % ent
-        s += loc
+        s += loc + circumstance(w, e.get('p_circumstance'))
         stash = S(g(e, 'stash_site'))
         if stash:
             s += ' and brought it to %s' % stash
@@ -700,7 +750,11 @@ def narrate(w, e):
         ident = w.identities.get(str(g(e, 'identity_id')), {})
         name = title(g(e, 'identity_name') or ident.get('name')) or 'a false name'
         tgt = E(g(e, 'target_enid', 'target'))
-        return '%s assumed the identity "%s"%s.' % (h, name, (' to fool ' + tgt) if tgt else '')
+        guise = ' '.join(x for x in (nice(g(e, 'identity_caste')) if g(e, 'identity_caste') in ('male', 'female') else '',
+                                     nice(g(e, 'identity_race'))) if x)
+        own = w.fig_race(g(e, 'trickster_hfid', 'trickster'))
+        as_ = (', posing as %s' % a_an(guise)) if guise and nice(g(e, 'identity_race')) != own else ''
+        return '%s assumed the identity "%s"%s%s.' % (h, name, as_, (' to fool ' + tgt) if tgt else '')
 
     if t == 'artifact created':
         h = H(g(e, 'hist_figure_id', 'creator_hfid')) or 'Someone'
@@ -709,7 +763,11 @@ def narrate(w, e):
         it = nice(art.get('item_type'))
         mat = nice(art.get('mat'))
         desc = (' (%s)' % a_an((mat + ' ' if mat else '') + it)) if it else ''
-        return '%s created %s%s%s.' % (h, a, desc, loc)
+        why = circumstance(w, e.get('circumstance'))
+        if str(g(e, 'reason')) in ('sanctify_hf', 'sanctify hf') and H(g(e, 'sanctify_hf')):
+            why += ' to sanctify ' + H(g(e, 'sanctify_hf'))
+        verb = 'named' if e.get('name_only') is not None else 'created'
+        return '%s %s %s%s%s%s.' % (h, verb, a, desc, loc, why)
 
     if t in ('artifact stored', 'artifact possessed', 'artifact found', 'artifact recovered', 'artifact lost'):
         h = H(g(e, 'hist_figure_id'))
@@ -730,12 +788,23 @@ def narrate(w, e):
         a = A(g(e, 'artifact_id')) or 'an artifact'
         who = H(g(e, 'hist_figure_id')) or E(g(e, 'entity_id')) or 'Someone'
         claim = nice(g(e, 'claim'))
-        return '%s laid claim to %s%s.' % (who, a, (' as ' + a_an(claim)) if claim else '')
+        office = ''
+        if ival(g(e, 'position_profile_id')) >= 0 and E(g(e, 'entity_id')) and H(g(e, 'hist_figure_id')):
+            office = ', as %s of %s,' % (w.position_name(g(e, 'entity_id'), g(e, 'position_profile_id'), ival(g(e, 'hist_figure_id'))),
+                                         E(g(e, 'entity_id')))
+        return '%s%s laid claim to %s%s%s.' % (who, office, a, (' as ' + a_an(claim)) if claim else '',
+                                               ' from afar' if g(e, 'circumstance') == 'from afar' else '')
 
     if t == 'artifact copied':
         a = A(g(e, 'artifact_id')) or 'an artifact'
-        return '%s made a copy of %s%s.' % (E(g(e, 'dest_entity_id')) or 'Someone', a,
-                                           (' and brought it to ' + S(g(e, 'dest_site_id'))) if S(g(e, 'dest_site_id')) else '')
+        src, src_site = E(g(e, 'source_entity_id')), S(g(e, 'source_site_id'))
+        frm = ''
+        if src or src_site:
+            frm = ' from %s held by %s%s' % ('the original' if e.get('from_original') is not None else 'a copy',
+                                            src or 'others', (' in ' + src_site) if src_site else '')
+            frm += ',' if S(g(e, 'dest_site_id')) else ''
+        return '%s made a copy of %s%s%s.' % (E(g(e, 'dest_entity_id')) or 'Someone', a, frm,
+                                             (' and brought it to ' + S(g(e, 'dest_site_id'))) if S(g(e, 'dest_site_id')) else '')
 
     if t == 'item stolen':
         pass
@@ -833,8 +902,24 @@ def narrate(w, e):
 
     if t == 'hfs formed intrigue relationship':
         a, b = H(g(e, 'corruptor_hfid')) or 'Someone', H(g(e, 'target_hfid')) or 'someone'
-        return '%s drew %s into a web of intrigue%s, posing as %s %s.' % (
-            a, b, loc, w.pro(ival(g(e, 'corruptor_hfid')), 'pos'), nice(g(e, 'corruptor_seen_as')) or 'ally')
+        s = '%s drew %s into a web of intrigue%s, posing as %s %s' % (
+            a, b, loc, w.pro(ival(g(e, 'corruptor_hfid')), 'pos'),
+            {'possibly unknown director': 'hidden master'}.get(str(g(e, 'corruptor_seen_as')), nice(g(e, 'corruptor_seen_as')) or 'ally'))
+        tpos = w.pro(ival(g(e, 'target_hfid')), 'pos') if H(g(e, 'target_hfid')) else 'their'
+        how = INTRIGUE_METHOD.get(str(g(e, 'method')), nice(g(e, 'method')))
+        helped, hindered = sway(e, a)
+        if how:
+            s += '. It took %s' % how
+            if helped:
+                s += ', and %s %s won out' % (b + "'s", join_names(helped))
+            if hindered:
+                s += (', despite %s %s' % (b + "'s", join_names(hindered))) if not helped else (' over %s %s' % (tpos, join_names(hindered)))
+        elif helped:
+            s += ', playing on %s %s' % (b + "'s", join_names(helped))
+        lure = H(g(e, 'lure_hfid'))
+        if lure:
+            s += ', with %s as the lure' % lure
+        return s + '.'
 
     if t == 'failed intrigue corruption':
         a, b = H(g(e, 'corruptor_hfid')) or 'Someone', H(g(e, 'target_hfid')) or 'someone'
@@ -843,13 +928,27 @@ def narrate(w, e):
                'corrupt in place': 'turn %s into a secret agent', 'bring into network': 'draw %s into ' + pos + ' network'}.get(
             str(g(e, 'action')), 'corrupt %s')
         how = INTRIGUE_METHOD.get(str(g(e, 'method')), nice(g(e, 'method')))
-        return '%s tried to %s%s%s, but failed.' % (a, act % b, loc, (', using ' + how) if how else '')
+        s = '%s tried to %s%s%s' % (a, act % b, loc, (', using ' + how) if how else '')
+        lure = H(g(e, 'lure_hfid'))
+        if lure:
+            s += ' and %s as the lure' % lure
+        helped, hindered = sway(e, a)
+        if hindered:
+            s += ', but %s %s undid the attempt' % (b + "'s", join_names(hindered))
+            if helped:
+                s += ', for all %s %s' % (w.pro(ival(g(e, 'target_hfid')), 'pos') if H(g(e, 'target_hfid')) else 'their', join_names(helped))
+            return s + '.'
+        return s + ', but failed.'
 
     if t == 'hf convicted':
         h = H(g(e, 'convicted_hfid')) or 'Someone'
         crime = nice(g(e, 'crime')) or 'a crime'
         ent = E(g(e, 'convicter_enid'))
-        out = '%s was convicted of %s%s' % (h, crime, (' by ' + ent) if ent else '')
+        out = '%s was %sconvicted of %s%s' % (h, 'wrongly ' if e.get('wrongful_conviction') is not None else '', crime,
+                                              (' by ' + ent) if ent else '')
+        framer, fooled = H(g(e, 'framer_hfid')), H(g(e, 'fooled_hfid'))
+        frame = ('; %s had framed %s%s' % (framer, w.pro(ival(g(e, 'convicted_hfid')), 'obj'),
+                                           (', fooling ' + fooled) if fooled else '')) if framer else ''
         m = ival(g(e, 'prison_months'), 0)
         if m:
             out += ' and sentenced to %s in prison' % (('%d years' % (m // 12)) if m >= 24 else '%d months' % m)
@@ -859,11 +958,13 @@ def narrate(w, e):
             out += ' and exiled'
         if e.get('beating') is not None:
             out += ' and beaten'
-        return out + '.'
+        return out + frame + '.'
 
     if t == 'failed frame attempt':
-        return '%s tried to frame %s for %s, but failed.' % (H(g(e, 'framer_hfid')) or 'Someone',
-                                                             H(g(e, 'target_hfid')) or 'someone', nice(g(e, 'crime')) or 'a crime')
+        fooled, court = H(g(e, 'fooled_hfid')), E(g(e, 'convicter_enid'))
+        return '%s tried to frame %s for %s%s, but failed.' % (
+            H(g(e, 'framer_hfid')) or 'Someone', H(g(e, 'target_hfid')) or 'someone', nice(g(e, 'crime')) or 'a crime',
+            (' by fooling %s%s' % (fooled, (' of ' + court) if court else '')) if fooled else (' before ' + court) if court else '')
 
     if t == 'hf gains secret goal':
         return '%s became obsessed with %s.' % (H(g(e, 'hfid')) or 'Someone', nice(g(e, 'secret_goal')) or 'a secret goal')
@@ -914,10 +1015,22 @@ def narrate(w, e):
     if t == 'entity persecuted':
         p = H(g(e, 'persecutor_hfid')) or E(g(e, 'persecutor_enid')) or 'Someone'
         tgt = E(g(e, 'target_enid')) or 'a group'
-        exp = [H(x) for x in as_list(e.get('expelled_hfid'))]
+        exp = [x for x in (H(x) for x in as_list(e.get('expelled_hfid'))) if x]
         s = '%s persecuted %s%s' % (p, tgt, loc)
+        did = []
         if exp:
-            s += ', expelling %s' % join_names(exp)
+            did.append('expelling %s' % join_names(exp))
+        took = [x for x in (H(x) for x in as_list(e.get('property_confiscated_from_hfid'))) if x]
+        if took:
+            did.append('seizing the property of %s' % join_names(took))
+        n = ival(g(e, 'shrine_amount_destroyed'), 0)
+        if n > 0:
+            did.append('destroying %s' % ('a shrine' if n == 1 else '%d shrines' % n))
+        st = w.structure_name(g(e, 'site_id'), g(e, 'destroyed_structure_id')) if ival(g(e, 'destroyed_structure_id')) >= 0 else None
+        if st:
+            did.append('tearing down ' + st)
+        if did:
+            s += ', ' + join_names(did)
         return s + '.'
 
     if t == 'entity relocate':
@@ -1065,8 +1178,10 @@ def narrate(w, e):
         return '%s received an honor from %s.' % (H(g(e, 'hfid')) or 'Someone', E(g(e, 'entity_id')) or 'a group')
 
     if t == 'trade':
-        return '%s traded goods from %s to %s.' % (H(g(e, 'trader_hfid')) or E(g(e, 'trader_entity_id')) or 'Someone',
-                                                   S(g(e, 'source_site_id')) or 'afar', S(g(e, 'dest_site_id')) or 'elsewhere')
+        shift = ival(g(e, 'account_shift'), 0)
+        gain = (', gaining {:,} on the venture'.format(shift)) if shift > 0 else (', losing {:,} on the venture'.format(-shift)) if shift < 0 else ''
+        return '%s traded goods from %s to %s%s.' % (H(g(e, 'trader_hfid')) or E(g(e, 'trader_entity_id')) or 'Someone',
+                                                     S(g(e, 'source_site_id')) or 'afar', S(g(e, 'dest_site_id')) or 'elsewhere', gain)
 
     if t == 'building profile acquired':
         how = 'inherited' if e.get('inherited') is not None else 'rebuilt' if e.get('rebuilt_ruined') is not None else 'acquired'

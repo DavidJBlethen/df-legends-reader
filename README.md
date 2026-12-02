@@ -40,7 +40,10 @@ or `--json data.json` for the narrated data.
   struck or lost (for dwarves, humans, elves, goblins, kobolds and their kin) and how it was done.
 - **Schemes, webs and feelings**: the plots each figure has in motion (assassinations, kidnappings, the pursuit
   of immortality), whom they fund, corrupt, obey or watch, their friends and grudges, how they feel about the
-  people they know, and where they make their lair, hold court or live.
+  people they know, and where they make their lair, hold court or live. Each section folds away.
+- **The why behind the drama**: what swayed or thwarted each bribe and recruitment (a target's fearlessness,
+  greed or contempt for the law), who framed whom, what disguise a trickster wore, which war a theft happened
+  in, the dream or prayer behind a poem, the foe a weapon was named for, and the toll of each persecution.
 - **Family trees** spanning grandparents to children, every box a link, with each child shown under the
   partner they had them with (unmarried co-parents included).
 - **The most compelling lives**, ranked: everyone is scored on power seized or lost, intrigue, curses and dark
