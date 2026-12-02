@@ -1130,7 +1130,8 @@ GOALS = {'rule the world': 'ruling the world', 'immortality': 'immortality', 'st
          'craft a masterwork': 'crafting a masterwork', 'bring peace to the world': 'bringing peace to the world',
          'become a legendary warrior': 'becoming a legendary warrior', 'master a skill': 'mastering a skill',
          'fall in love': 'falling in love', 'see the great natural sites': 'seeing the great natural sites',
-         'maintain entity status': 'keeping their standing'}
+         'maintain entity status': 'keeping their standing',
+         'attain rank in society': 'rising in society', 'bathe world in chaos': 'bathing the world in chaos'}
 SKILLS = {'CUTGEM': 'gem cutting', 'ENCRUSTGEM': 'gem setting', 'GELD': 'gelding', 'LYING': 'lying',
           'JUDGING_INTENT': 'judging intent', 'SITUATIONAL_AWARENESS': 'situational awareness',
           'MELEE_COMBAT': 'fighting', 'RANGED_COMBAT': 'archery', 'WRESTLING': 'wrestling', 'BITE': 'biting',
@@ -1241,6 +1242,9 @@ def fig_summary(w, hid, f, kills, held):
     if ids:
         parts.append('%s went by the false %s %s.' % (He, 'name' if len(set(ids)) == 1 else 'names',
                                                       join_names(['"%s"' % i for i in sorted(set(ids))])))
+    homes = fig_homes(w, hid, f, d < 0)
+    if homes:
+        parts.append(homes)
     # skills
     sk = sorted([(ival(s.get('total_ip'), 0), s.get('skill')) for s in as_list(f.get('hf_skill')) if isinstance(s, dict)], reverse=True)
     if sk and sk[0][0] >= 5000:
@@ -1254,6 +1258,168 @@ def fig_summary(w, hid, f, kills, held):
     if pets:
         parts.append('%s traveled with %s.' % (He, join_names([a_an(p) for p in pets])))
     return ' '.join(parts)
+
+
+# ---- homes, schemes, and how a figure sees others (legends_plus figure records) ----
+HOME = {  # link type -> (living, dead) verb phrase before the place
+    'lair': ('makes %s lair in', 'made %s lair in'), 'seat of power': ('holds court at', 'held court at'),
+    'home structure': ('lives in', 'lived in'), 'occupation': ('works at', 'worked at'),
+    'hangout': ('spends %s days at', 'spent %s days at'),
+}
+
+
+def fig_homes(w, hid, f, alive):
+    """One sentence on where a figure lives, rules or works."""
+    bits = []
+    for l in as_list(f.get('site_link')):
+        if not isinstance(l, dict) or l.get('link_type') not in HOME:
+            continue
+        place = w.S(l.get('site_id'))
+        if not place:
+            continue
+        st = w.structure_name(l.get('site_id'), l.get('sub_id')) if ival(l.get('sub_id')) >= 0 else None
+        if st:
+            place = '%s in %s' % (st, place)
+        verb = HOME[l['link_type']][0 if alive else 1]
+        bit = (verb % w.pro(hid, 'pos') if '%s' in verb else verb) + ' ' + place
+        if bit not in bits:
+            bits.append(bit)
+    return ('%s %s.' % (w.pro(hid).capitalize(), join_names(bits))) if bits else ''
+
+
+PLOT = {
+    'grow funding network': 'building a network of funders', 'grow asset network': 'building a network of agents',
+    'grow corruption network': 'corrupting officials', 'attain rank': 'scheming to rise in rank',
+    'counterintelligence': 'hunting for spies in {t}', 'become immortal': 'seeking to become immortal',
+    'assassinate actor': 'plotting to assassinate {t}', 'kidnap actor': 'plotting to kidnap {t}',
+    'frame actor': 'plotting to frame {t}', "corrupt actor's government": "corrupting {t}'s government",
+    'infiltrate society': 'infiltrating {t}', 'undead world conquest': 'raising the dead to conquer the world',
+    'direct war to actor': 'steering a war against {t}', 'acquire artifact': 'scheming to take {t}',
+}
+ROLE = {'possibly unknown director': 'possibly the hidden hand behind them', 'rebuffed': 'turned them down',
+        'source of funds for master': "their master's source of funds", 'corrupt position holder': 'an official they have corrupted',
+        'master': 'their master', 'asset': 'an asset', 'enemy': 'an enemy', 'possible threat': 'a possible threat',
+        'suspected criminal': 'a suspected criminal', 'source of funds': 'a source of funds', 'handler': 'their handler',
+        'potential employer': 'a potential employer', 'usable assassin': 'an assassin they can use',
+        'usable thief': 'a thief they can use', 'underworld contact': 'an underworld contact', 'lieutenant': 'their lieutenant',
+        'delivery target': 'someone to deliver to'}
+AIM = {'corrupt and pacify': 'corrupt and pacify', 'obey': 'obey', 'monitor': 'keep watch on', 'avoid': 'avoid',
+       'use': 'use', 'neutralize': 'neutralize', 'torment': 'torment', 'work if suited': 'work for, if it suits',
+       'tax': 'tax'}
+BOND = {'childhood_friend': 'childhood friend', 'war_buddy': 'war buddy', 'athlete_buddy': 'sporting friend',
+        'scholar_buddy': 'fellow scholar', 'artistic_buddy': 'fellow artist', 'jealous_obsession': 'jealous obsession',
+        'religious_persecution_grudge': 'grudge over religious persecution', 'jealous_relationship_grudge': 'jealous grudge',
+        'grudge': 'grudge', 'lover': 'lover', 'former_lover': 'former lover', 'lieutenant': 'lieutenant'}
+FEEL = [  # field, threshold, word; a positive threshold means at or above it, a negative one at or below it
+    ('love', 75, 'love'), ('love', 25, 'fondness'), ('love', -75, 'hatred'), ('love', -25, 'dislike'),
+    ('trust', 50, 'trust'), ('trust', -50, 'distrust'), ('trust', -25, 'wariness'),
+    ('respect', 50, 'respect'), ('respect', -50, 'scorn'), ('fear', 25, 'fear'), ('loyalty', 50, 'loyalty'),
+]
+
+
+def feelings(p):
+    out = []
+    for fld, th, word in FEEL:
+        if fld in [o[0] for o in out]:
+            continue
+        v = ival(p.get(fld), 0)
+        if (th > 0 and v >= th) or (th < 0 and v <= th):
+            out.append((fld, word))
+    return [wd for _, wd in out]
+
+
+def fig_intrigue(w, hid, f):
+    """Schemes in progress ('pl'), how the figure sees others in its intrigues ('net'), and personal ties ('ties')."""
+    out = {}
+    actors = {}
+    for a in as_list(f.get('intrigue_actor')):
+        if isinstance(a, dict):
+            actors[str(a.get('local_id'))] = a
+
+    def actor(lid):
+        a = actors.get(str(lid)) or {}
+        return w.H(a.get('hfid')) or w.E(a.get('entity_id'))
+
+    plots = []
+    for p in as_list(f.get('intrigue_plot')):
+        if not isinstance(p, dict):
+            continue
+        ty = str(p.get('type') or '')
+        target = actor(p.get('actor_id')) or w.E(p.get('entity_id')) or w.A(p.get('artifact_id'))
+        tmpl = PLOT.get(ty, nice(ty))
+        if '{t}' in tmpl:
+            if not target:
+                continue
+            s = tmpl.format(t=target)
+        else:
+            s = tmpl + (' for %s' % w.E(p.get('entity_id')) if ty == 'attain rank' and w.E(p.get('entity_id')) else '')
+        helpers = collections.defaultdict(list)
+        for pa in as_list(p.get('plot_actor')):
+            if isinstance(pa, dict) and actor(pa.get('actor_id')):
+                helpers[str(pa.get('plot_role') or 'helper')].append(actor(pa.get('actor_id')))
+        for role, who in helpers.items():
+            s += ', with %s as %s' % (join_names(who), 'funders' if role == 'source of funds' and len(who) > 1 else
+                                     'funder' if role == 'source of funds' else nice(role))
+        if w.H(p.get('parent_plot_hfid')):
+            s += ', on behalf of ' + w.H(p.get('parent_plot_hfid'))
+        if w.H(p.get('delegated_plot_hfid')):
+            s += ', handed to ' + w.H(p.get('delegated_plot_hfid'))
+        if p.get('on_hold') is not None:
+            s += ' (on hold)'
+        plots.append(s[0].upper() + s[1:])
+    if plots:
+        out['pl'] = plots
+
+    net = []
+    for lid, a in actors.items():
+        who = actor(lid)
+        if not who or not (a.get('role') or a.get('strategy')):
+            continue
+        role = ROLE.get(str(a.get('role')), nice(a.get('role'))) if a.get('role') else ''
+        aim = AIM.get(str(a.get('strategy')), nice(a.get('strategy'))) if a.get('strategy') else ''
+        via = actor(a.get('handle_actor_id')) if ival(a.get('handle_actor_id')) >= 0 else None
+        net.append([who, role, aim + ((', through ' + via) if via else '')])
+    if net:
+        out['net'] = net
+
+    ties = collections.OrderedDict()   # hfid -> [bonds, feelings, notes, strength]
+
+    def row(h):
+        return ties.setdefault(str(h), [[], [], [], 0])
+    for v in as_list(f.get('vague_relationship')):
+        if isinstance(v, dict) and w.H(v.get('hfid')):
+            for k in v:
+                if k in BOND:
+                    row(v['hfid'])[0].append(BOND[k])
+                    row(v['hfid'])[3] += 0 if k == 'childhood_friend' else 40
+    for key, met in (('relationship_profile_hf_visual', True), ('relationship_profile_hf_historical', False)):
+        for p in as_list(f.get(key)):
+            if not isinstance(p, dict) or not w.H(p.get('hf_id')):
+                continue
+            feel = feelings(p)
+            notes = []
+            if met and ival(p.get('meet_count'), 0) > 0:
+                ly = ival(p.get('last_meet_year'))
+                notes.append('met often' + (', last in %d' % ly if ly >= 0 else ''))
+            if not met:
+                notes.append('known only by reputation')
+            ident = w.identities.get(str(p.get('known_identity_id')), {}).get('name')
+            if ident:
+                notes.append('knew them as "%s"' % title(ident))
+            if p.get('rep_information_source') is not None:
+                notes.append('a source of information')
+            if p.get('rep_friendly') is not None:
+                notes.append('on friendly terms')
+            if not feel and not ident and not (met and ival(p.get('meet_count'), 0) > 0):
+                continue
+            r = row(p['hf_id'])
+            r[1] += [x for x in feel if x not in r[1]]
+            r[2] += [x for x in notes if x not in r[2]]
+            r[3] += sum(abs(ival(p.get(k), 0)) for k in ('love', 'trust', 'respect', 'fear', 'loyalty'))
+    if ties:
+        rows = sorted(ties.items(), key=lambda kv: -kv[1][3])
+        out['ties'] = [[w.H(h), ', '.join(r[0]), ', '.join(r[1]), '; '.join(r[2])] for h, r in rows]
+    return out
 
 
 # ----------------------------------------------------------------------------
@@ -1582,6 +1748,7 @@ def build(w, log=print):
             figs[h]['fam'] = fam
         if victims.get(h):
             figs[h]['kr'] = dict(victims[h].most_common(12))
+        figs[h].update(fig_intrigue(w, h, f))
         figs[h]['ev'] = [i for i in figs[h]['ev']]
     log('  wrote %d biographies' % len(figs))
     # --- the most compelling lives, and curses and dark powers ---

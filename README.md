@@ -38,6 +38,9 @@ or `--json data.json` for the narrated data.
 - **Biographies** for every figure: family, marriages, children, gods, offices, ambitions, false identities,
   skills and kills, then their life year by year, every event written as a sentence. Wounds name the body part
   struck or lost (for dwarves, humans, elves, goblins, kobolds and their kin) and how it was done.
+- **Schemes, webs and feelings**: the plots each figure has in motion (assassinations, kidnappings, the pursuit
+  of immortality), whom they fund, corrupt, obey or watch, their friends and grudges, how they feel about the
+  people they know, and where they make their lair, hold court or live.
 - **Family trees** spanning grandparents to children, every box a link, with each child shown under the
   partner they had them with (unmarried co-parents included).
 - **The most compelling lives**, ranked: everyone is scored on power seized or lost, intrigue, curses and dark

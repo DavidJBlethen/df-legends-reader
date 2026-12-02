@@ -64,6 +64,8 @@ select,.btn{font:15px Literata,Georgia,serif;min-height:44px;padding:8px 12px;bo
 .list td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .list th.n{text-align:right}
 .scroll{overflow-x:auto}
+.list tr.more{display:none}
+.schemes{margin:0;padding-left:1.3em}.schemes li{margin:5px 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 28px}
 .cards ol{margin:0;padding-left:1.3em}.cards li{margin:4px 0}
 .cards li small{color:var(--mute)}
@@ -317,6 +319,7 @@ function entityPage(k, id) {
     act = activityBand(o.ev, 1, [o.b, o.d]);
     if (o.fam) { vis += `<h2>Family</h2><div class="scroll tree" id="tree"></div><p class="meta">Dashed outlines are the dead; dashed lines are former marriages, dotted lines parents who never married. Children hang below the partner they had them with. Click anyone to visit them.</p>`; after.push(() => { familyTree($('#tree'), id); document.fonts?.ready.then(() => { if ($('#tree')) familyTree($('#tree'), id); }); }); }
     vis += victimsView(o);
+    vis += intrigueView(o); after.push(() => document.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { document.querySelectorAll('#' + b.dataset.more + ' tr.more').forEach(r => r.classList.remove('more')); b.parentNode.style.display = 'none'; }));
   } else if (k === 's') {
     head += `<p class="meta">${esc(cap(o.t || 'site'))}${o.rc ? ' · ' + esc(o.rc) : ''}${o.xy ? ` · at ${o.xy[0]}, ${o.xy[1]}` : ''}</p>`;
     act = activityBand(o.ev);
@@ -643,6 +646,15 @@ function victimsView(f) {
   if (!f.kr) return '';
   const items = Object.entries(f.kr).sort((a, b) => b[1] - a[1]).map(([r, n]) => [r, n, 0]);
   return `<h2>${f.k} slain</h2><div class="kills">${barRows(items, items[0][1], 'var(--c)')}</div>`;
+}
+function intrigueView(f) {
+  let h = '';
+  const alive = f.d < 0;
+  const table = (id, head, rows) => `<div class="scroll"><table class="list" id="${id}"><thead><tr>${head.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr${i >= 12 ? ' class="more"' : ''}>${r.map(c => `<td>${tok(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${rows.length > 12 ? `<div class="ctrl"><button class="btn" data-more="${id}">Show all ${rows.length}</button></div>` : ''}`;
+  if (f.pl) h += `<h2>Schemes</h2><p class="meta">${alive ? 'In motion as the chronicle ends' : 'Unfinished at death'}</p><ul class="schemes">${f.pl.map(p => `<li>${tok(p)}</li>`).join('')}</ul>`;
+  if (f.net) h += `<h2>Their web</h2><p class="meta">Whom they ${alive ? 'deal' : 'dealt'} with in their intrigues, and how</p>` + table('net', ['Who', 'Seen as', 'Means to'], f.net);
+  if (f.ties) h += `<h2>Friends, rivals and feelings</h2><p class="meta">Bonds formed in life, and how they ${alive ? 'feel' : 'felt'} about the people they knew</p>` + table('ties', ['Who', 'Bond', 'Feelings', 'Notes'], f.ties);
+  return h;
 }
 function activityBand(ids, from, life) {
   ids = ids.filter(i => i >= 0 && D.ev[i]);
