@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ Chronicle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+DW+Pica:ital@0;1&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+/* VOICE everyday reference for a hobby: a reader's codex, quiet and dense
+   IDEA a bound chronicle printed from the fortress's own records, rubricated in DF's 16-colour palette
+   PICTURE the history band: every year at true scale, a stacked mass of deeds with wars ruled beneath
+   COLOUR white page, ink #15140f; DF cyan figures, green places, magenta realms, brown relics, red wars
+   TYPE IM Fell DW Pica for titles, Literata for the long prose
+   LAYOUT top bar with search; side index on laptop; one reading column; stacks on phone */
+:root{color-scheme:light dark;--bar1:light-dark(#7d1d7d,#a13ea1);--bar2:light-dark(#b0459f,#6e276e);--bg:light-dark(#ffffff,#111210);--ink:light-dark(#15140f,#e9e6dc);--mute:light-dark(#6b675c,#a19c8e);--rule:light-dark(#e4e1d8,#2b2c28);--panel:light-dark(#f6f5f0,#1a1b18);--h:light-dark(#007a7a,#4fd1d1);--s:light-dark(#2f7d16,#7fd35a);--e:light-dark(#9b1f9b,#e07ae0);--a:light-dark(#9a4b00,#e5a04a);--c:light-dark(#b01818,#ff6b6b);--w:light-dark(#2d43b8,#8b9cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.6 Literata,Georgia,serif;overflow-x:clip}
+a{color:inherit;text-decoration:none;border-bottom:1px solid color-mix(in srgb,currentColor 35%,transparent)}
+a:hover{border-bottom-color:currentColor}
+a.h{color:var(--h)}a.s{color:var(--s)}a.e{color:var(--e)}a.a{color:var(--a)}a.c{color:var(--c)}a.w{color:var(--w)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);display:flex;gap:16px;align-items:center;padding:10px max(3vw,16px);flex-wrap:wrap}
+header .wn{font:26px/1.05 'IM Fell DW Pica',Georgia,serif;border:0;white-space:nowrap}
+header .alt{color:var(--mute);font-style:italic;font-size:14px}
+.sbox{position:relative;flex:1 1 260px;max-width:520px;margin-left:auto}
+#q{width:100%;font:16px Literata,Georgia,serif;padding:10px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink);min-height:44px}
+#q:focus{outline:2px solid var(--h);outline-offset:1px}
+#res{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--rule);border-radius:6px;max-height:60vh;overflow:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+#res a{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border:0;border-bottom:1px solid var(--rule)}
+#res a:focus,#res a:hover{background:var(--panel);outline:0}
+#res small{color:var(--mute);white-space:nowrap}
+.wrap{display:grid;grid-template-columns:190px minmax(0,1fr);gap:clamp(20px,3vw,48px);max-width:1240px;margin:0 auto;padding:24px max(3vw,16px) 64px}
+nav{position:sticky;top:84px;align-self:start;display:flex;flex-direction:column;gap:2px}
+nav a{border:0;padding:8px 10px;border-radius:5px;font-size:15px;display:flex;justify-content:space-between}
+nav a span{color:var(--mute);font-size:13px}
+nav a.on{background:var(--panel);font-weight:600}
+main{max-width:860px}
+h1{font:clamp(32px,4.4vw,48px)/1.05 'IM Fell DW Pica',Georgia,serif;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h2{font:26px/1.1 'IM Fell DW Pica',Georgia,serif;margin:36px 0 10px}
+.meta{color:var(--mute);margin:0 0 18px;font-size:15px}
+.sum{font-size:17px;margin:0 0 8px}
+.fig{position:relative;height:210px;margin:8px 0 4px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px Literata,Georgia,serif;fill:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:0 0 6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.yr{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 16px;padding:10px 0;border-top:1px solid var(--rule)}
+.yr>b{font:22px/1.2 'IM Fell DW Pica',Georgia,serif;color:var(--mute);font-weight:400}
+.yr>b a{border:0}
+.yr p{margin:0 0 6px}
+.yr p.col{font-style:italic}
+.yr p .d{color:var(--mute);font-size:14px;margin-right:6px;white-space:nowrap}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.ctrl label{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
+.ctrl input[type=checkbox]{width:18px;height:18px;accent-color:var(--h)}
+select,.btn{font:15px Literata,Georgia,serif;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+.btn:focus,select:focus{outline:2px solid var(--h)}
+.btn:disabled{opacity:.4;cursor:default}
+.list{width:100%;border-collapse:collapse;font-size:15px}
+.list th{text-align:left;font-weight:600;color:var(--mute);font-size:14px;padding:8px 8px 8px 0;border-bottom:1px solid var(--ink)}
+.list td{padding:8px 8px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+.list td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.list th.n{text-align:right}
+.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 28px}
+.cards ol{margin:0;padding-left:1.3em}.cards li{margin:4px 0}
+.cards li small{color:var(--mute)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 28px;margin:6px 0 4px;font-size:15px;color:var(--mute)}
+.stats b{color:var(--ink);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;margin-right:5px}
+.pager{display:flex;gap:10px;align-items:center;margin:16px 0}
+.quote{border-left:3px solid var(--a);padding:2px 0 2px 14px;font-style:italic;margin:12px 0}
+#trail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 14px;font-size:14px;color:var(--mute)}
+#trail .btn{min-height:36px;padding:5px 12px;font-size:14px}
+#trail a{color:var(--mute);border-bottom-color:transparent;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trail a:hover{color:var(--ink);border-bottom-color:currentColor}
+#trail .sep{opacity:.6}
+#trail b{font-weight:600;color:var(--ink);max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.pick #trail{display:none}
+h3{font:20px/1.2 'IM Fell DW Pica',Georgia,serif;margin:0 0 2px;font-weight:400}
+.map{position:relative;width:100%;max-width:760px;border-radius:6px;overflow:hidden;background:#2c5a78;margin:6px 0 8px}
+.map svg{display:block}
+.map a,.tree a{border:0}
+.map circle{cursor:pointer}
+.map .mlab{font:600 15px Literata,Georgia,serif;fill:#fff;paint-order:stroke;stroke:#111;stroke-width:4px}
+.tree{margin:6px 0 4px;padding:2px 0}
+.tree svg{display:block;margin:0 auto}
+.tree .ft1{font:600 14px Literata,Georgia,serif;fill:var(--ink)}
+.tree .ft2{font:13px Literata,Georgia,serif;fill:var(--mute)}
+.ftprobe{font-family:Literata,Georgia,serif;position:absolute;visibility:hidden}
+.tree .fnode:hover rect{stroke:var(--h);stroke-width:2}
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px}
+.win{font:600 13px Literata,Georgia,serif;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 7px;vertical-align:3px}
+.brow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) max-content;gap:10px;align-items:center;font-size:15px;margin:5px 0}
+.bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:14px;background:var(--panel);border-radius:3px;overflow:hidden}
+.bt i{display:flex;justify-content:flex-end;height:100%;opacity:.55;border-radius:3px}
+.bt b{display:block;height:100%;background:var(--ink);opacity:.75}
+.bv{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bv small{color:var(--mute)}
+.kills{max-width:560px}
+.offices{min-height:0}
+.offices .olab{font:13px Literata,Georgia,serif;fill:var(--ink)}
+.offices .obar{font:13px Literata,Georgia,serif;fill:#fff;pointer-events:none}
+.offices .omark{font:14px Literata,Georgia,serif;fill:var(--ink)}
+.offices a{border:0}
+.succ{font-size:15px;line-height:1.9}
+.chain{list-style:none;margin:6px 0 6px 8px;padding:0;border-left:2px solid var(--a)}
+.chain li{position:relative;padding:4px 0 10px 22px}
+.chain li::before{content:'';position:absolute;left:-9px;top:11px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:var(--bg);border:2px solid var(--a)}
+.chain .cy{display:inline-block;min-width:4.6em;color:var(--mute);font-variant-numeric:tabular-nums}
+@media(max-width:600px){.sides{grid-template-columns:minmax(0,1fr)}.brow{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) max-content}}
+#hc{position:fixed;z-index:20;max-width:340px;background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16);padding:12px 14px;pointer-events:none;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.45}
+#hc[hidden]{display:none}
+#hc .hcn{font:19px/1.15 'IM Fell DW Pica',Georgia,serif;font-weight:400}
+#hc .hcn.h{color:var(--h)}#hc .hcn.s{color:var(--s)}#hc .hcn.e{color:var(--e)}#hc .hcn.a{color:var(--a)}#hc .hcn.c{color:var(--c)}#hc .hcn.w{color:var(--w)}
+#hc .hcm{color:var(--mute);font-size:13px}
+#hc .hcb{color:var(--ink)}
+.self{font-weight:600}
+#load{padding:80px 16px;text-align:center;color:var(--mute)}
+body.pick nav,body.pick .sbox{display:none}
+body.pick .wrap{grid-template-columns:minmax(0,1fr)}
+body.pick main{max-width:980px;margin:0 auto;width:100%}
+.drop{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:stretch;margin:22px 0 8px}
+.slab{position:relative;border:2px dashed color-mix(in srgb,var(--ink) 30%,transparent);border-radius:10px;background:var(--panel);min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 20px;text-align:center;cursor:pointer}
+.slab.over{border-color:var(--h);background:color-mix(in srgb,var(--h) 9%,var(--panel))}
+.slab svg{width:min(240px,70%);height:auto}
+.slab p{margin:0;max-width:34ch}
+.slab .big{font:26px/1.1 'IM Fell DW Pica',Georgia,serif}
+.slab input{position:absolute;width:1px;height:1px;opacity:0}
+.btn.go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.how ol{margin:0;padding-left:1.3em}.how li{margin:0 0 10px}
+.how code{font-size:14px;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.prog{margin:26px 0}
+.pbar{height:10px;border-radius:5px;background:var(--panel);overflow:hidden;border:1px solid var(--rule)}
+.pbar i{display:block;height:100%;width:0;background:var(--h);transition:width .4s}
+.log{color:var(--mute);font-size:15px;margin:10px 0 0;min-height:1.6em}
+.err{border-left:3px solid var(--c);padding:6px 14px;margin:16px 0}
+.chosen{font-size:15px;color:var(--mute);margin:0}
+#openw{margin-left:12px;font-size:14px;min-height:36px;padding:6px 12px}
+@media(max-width:700px){.drop{grid-template-columns:minmax(0,1fr)}.slab{min-height:220px}}
+.empty{color:var(--mute);font-style:italic}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}nav{position:static;flex-direction:row;flex-wrap:wrap;gap:4px}nav a{padding:8px 10px;background:var(--panel)}nav a span{display:none}}
+@media(max-width:600px){header .alt{display:none}.yr{grid-template-columns:minmax(0,1fr)}.yr>b{font-size:19px}.fig{height:170px}.list .hide{display:none}}
+@media(prefers-reduced-motion:no-preference){.fig rect.bar{transition:opacity .15s}}
+</style>
+</head>
+<body>
+<header>
+  <a class="wn" href="#home" id="wn">Chronicle</a><span class="alt" id="alt"></span><button class="btn" id="openw" hidden>Open another world</button>
+  <div class="sbox"><input id="q" type="search" placeholder="Search figures, places, realms, relics, wars" autocomplete="off" aria-label="Search"><div id="res" role="listbox"></div></div>
+</header>
+<div id="hc" role="tooltip" hidden></div>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main><div id="trail" hidden></div><div id="main"><div id="load">Unbinding the chronicle…</div></div></main>
+</div>
+<script>
+{
+const DATA_B64 = "__DATA__";
+const PYSRC_B64 = "__PYSRC__";
+const HAS_DATA = !DATA_B64.startsWith('__DA' + 'TA');
+const HAS_PY = PYSRC_B64.length > 20;
+let D = null;
+const $ = s => document.querySelector(s);
+const minOf = a => a.reduce((m, v) => v < m ? v : m, Infinity), maxOf = a => a.reduce((m, v) => v > m ? v : m, -Infinity);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KIND = {h:'figs', s:'sites', e:'ents', a:'arts', c:'cols', w:'written'};
+const SEAS = ['spring','summer','autumn','winter'];
+const name = (k, id) => { const o = D[KIND[k]][id]; return o ? o.n : '?'; };
+const link = (k, id, label) => `<a class="${k}" href="#${k}-${id}">${esc(label ?? name(k, id))}</a>`;
+let SELF = '';   // the page being shown: mentions of it are plain text, not links to itself
+const tok = t => esc(t).replace(/\{([hseacw]):(-?\d+)\}/g, (m, k, id) => k + '-' + id === SELF ? `<span class="self">${esc(name(k, id))}</span>` : link(k, id));
+const plain = t => String(t).replace(/\{([hseacw]):(-?\d+)\}/g, (m, k, id) => name(k, id));
+const when = (y, s) => s < 0 ? String(y) : `${['early','mid','late'][Math.min(11, Math.floor(s/33600)) % 3]} ${SEAS[Math.floor(Math.min(11, Math.floor(s/33600))/3)]}`;
+const lowerThe = t => t.startsWith('The ') && !t.startsWith('The {') ? 't' + t.slice(1) : t;
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+let minorOn = false;
+try { minorOn = localStorage.getItem('dfl-minor') === '1'; } catch (e) {}
+
+async function unpack() {
+  const bin = Uint8Array.from(atob(DATA_B64), c => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+
+// ---------- event lists ----------
+function evRows(ids, opts = {}) {
+  const byYear = new Map();
+  let hidden = 0;
+  for (const i of ids) {
+    let y, html;
+    if (i < 0) {
+      const c = D.cols[-i - 1]; if (!c) continue;
+      if (!['war','battle','site conquered','beast attack','duel','persecution','entity overthrown'].includes(c.t) && !minorOn) { hidden++; continue; }
+      y = c.y[0]; html = `<p class="col">Took part in ${link('c', -i - 1)}.</p>`;
+    } else {
+      const e = D.ev[i]; if (!e) continue;
+      if (e[4] && !minorOn && !opts.all) { hidden++; continue; }
+      y = e[0];
+      const d = e[1] >= 0 ? `<span class="d">${when(e[0], e[1])}</span>` : '';
+      html = `<p>${d}${tok(cap(e[2]))}</p>`;
+    }
+    if (!byYear.has(y)) byYear.set(y, []);
+    byYear.get(y).push(html);
+  }
+  let out = '';
+  for (const [y, rows] of byYear) out += `<div class="yr"><b><a href="#year-${y}">${y < -1 ? 'Before time' : y}</a></b><div>${rows.join('')}</div></div>`;
+  if (!out) out = `<p class="empty">No ${hidden ? 'major ' : ''}deeds recorded.</p>`;
+  return {html: out, hidden};
+}
+function evSection(ids, title = 'Chronicle') {
+  const r = evRows(ids);
+  const toggle = `<div class="ctrl"><label><input type="checkbox" id="minor" ${minorOn ? 'checked' : ''}> Include everyday events${r.hidden ? ` (${r.hidden} more)` : ''}</label></div>`;
+  return `<h2>${title}</h2>${toggle}${r.html}`;
+}
+
+// ---------- the history band ----------
+function band(el, opts) {
+  const s = el.querySelector('svg');
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight, L = 36, R = 8, T = 8, B = 46;
+    if (W < 80 || H < B + T + 20) return;
+    const y0 = opts.from, y1 = opts.to, n = y1 - y0 + 1;
+    const bw = (W - L - R) / n;
+    const max = Math.max(1, maxOf(opts.counts.map(c => c.reduce((a, b) => a + b, 0))));
+    const colors = ['var(--c)', 'var(--a)', 'var(--e)', 'var(--h)'];
+    let g = '';
+    opts.counts.forEach((c, i) => {
+      let yy = H - B;
+      c.forEach((v, k) => {
+        if (!v) return;
+        const h = v / max * (H - T - B);
+        yy -= h;
+        g += `<rect class="bar" x="${(L + i * bw).toFixed(1)}" y="${yy.toFixed(1)}" width="${Math.max(1, bw - (bw > 4 ? 1 : 0)).toFixed(1)}" height="${h.toFixed(1)}" fill="${colors[k]}"/>`;
+      });
+      g += `<a href="#year-${y0 + i}" aria-label="Year ${y0 + i}"><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B + 30}" fill="transparent"><title>Year ${y0 + i}: ${c.reduce((a, b) => a + b, 0)} notable deeds</title></rect></a>`;
+    });
+    // wars strip
+    (opts.wars || []).forEach((w, k) => {
+      const x = L + (Math.max(w.y[0], y0) - y0) * bw, x2 = L + (Math.min(w.y[1] < 0 ? y1 : Math.max(w.y[1], w.y[0]), y1) - y0 + 1) * bw;
+      g += `<a href="#c-${w.id}"><rect x="${x.toFixed(1)}" y="${H - B + 6 + (k % 4) * 5}" width="${Math.max(2, x2 - x).toFixed(1)}" height="4" fill="var(--c)" opacity=".7"><title>${esc(w.n)} (${w.y[0]}–${w.y[1]})</title></rect></a>`;
+    });
+    const step = W < 520 ? Math.ceil(n / 4 / 10) * 10 || 10 : Math.ceil(n / 8 / 5) * 5 || 5;
+    for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) g += `<text x="${L + (y - y0 + .5) * bw}" y="${H - 6}" text-anchor="middle">${y}</text>`;
+    g += `<text x="${L - 6}" y="${T + 12}" text-anchor="end">${max}</text><text x="${L - 6}" y="${H - B}" text-anchor="end">0</text>`;
+    if (opts.life) {
+      const [b, d] = opts.life, xb = L + (Math.max(b, y0) - y0) * bw, xd = L + ((d < 0 ? y1 : d) - y0 + 1) * bw;
+      g = `<rect x="${xb}" y="${T}" width="${Math.max(2, xd - xb)}" height="${H - T - B}" fill="var(--panel)"/>` + g;
+    }
+    s.innerHTML = g;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(s);
+}
+function countsFor(ids, y0, y1) {
+  const counts = Array.from({length: y1 - y0 + 1}, () => [0, 0, 0, 0]);
+  for (const i of ids) {
+    if (i < 0) continue;
+    const e = D.ev[i]; if (!e || e[4]) continue;
+    const y = e[0]; if (y < y0 || y > y1) continue;
+    counts[y - y0][classify(e[2])]++;
+  }
+  return counts;
+}
+function classify(t) {
+  if (/ died| struck down| slain| murdered| executed| devoured| was shot| killed| beheaded| hacked/.test(t)) return 0;
+  if (/ attacked| ambushed| battle| plundered| destroyed| conquered| ravaged| took over| abducted| wounded| battered| stabbed| slashed/.test(t)) return 1;
+  if (/ created | wrote | built | founded | devised | discovered/.test(t)) return 3;
+  return 2;
+}
+const LEGEND = `<div class="legend"><span><i style="background:var(--c)"></i>Deaths</span><span><i style="background:var(--a)"></i>Violence and conquest</span><span><i style="background:var(--e)"></i>Bonds, offices and intrigue</span><span><i style="background:var(--h)"></i>Works and foundings</span></div>`;
+
+// ---------- views ----------
+function home() {
+  const W = D.world, last = W.last;
+  const allIds = Object.keys(D.ev).map(Number);
+  const wars = Object.entries(D.cols).filter(([, c]) => c.t === 'war').map(([id, c]) => ({id, ...c})).sort((a, b) => a.y[0] - b.y[0]);
+  const figs = Object.entries(D.figs);
+  const beasts = figs.filter(([, f]) => f.k > 0).sort((a, b) => b[1].k - a[1].k).slice(0, 10);
+  const storied = figs.map(([id, f]) => [id, f, f.ev.filter(i => i >= 0 && D.ev[i] && !D.ev[i][4]).length]).sort((a, b) => b[2] - a[2]).slice(0, 10);
+  const arts = Object.entries(D.arts).sort((a, b) => b[1].ev.length - a[1].ev.length).slice(0, 10);
+  const deadliest = Object.entries(D.cols).filter(([, c]) => c.t === 'battle').map(([id, c]) => [id, c, (c.d.match(/\((\d+) fell\)/g) || []).reduce((a, m) => a + +m.match(/\d+/)[0], 0)]).sort((a, b) => b[2] - a[2]).slice(0, 10);
+  const counts = countsFor(allIds, Math.max(1, minOf(allIds.map(i => D.ev[i][0]).filter(y => y >= 1))), last);
+  const alive = figs.filter(([, f]) => f.d < 0).length;
+  $('#main').innerHTML = `
+    <h1>${esc(W.n)}</h1>
+    <p class="meta">${esc(W.alt ? cap(W.alt) : '')}${W.eras.length ? ' · ' + W.eras.map(e => esc(e.n)).join(', ') : ''} · the chronicle runs to the year ${last}</p>
+    <div class="stats"><span><b>${figs.length.toLocaleString()}</b>figures</span><span><b>${alive.toLocaleString()}</b>still living</span><span><b>${Object.keys(D.sites).length}</b>sites</span><span><b>${Object.keys(D.ents).length}</b>realms and orders</span><span><b>${Object.keys(D.arts).length}</b>artifacts</span><span><b>${wars.length}</b>wars</span></div>
+    <h2>${last >= 95 && last <= 105 ? 'A century' : last.toLocaleString() + ' years'} of deeds</h2>${LEGEND}
+    <div class="fig" id="band"><svg role="img" aria-label="Notable events per year, with wars beneath"></svg></div>
+    <p class="meta">Each column is one year; click to read it. The red rules beneath are wars.</p>
+    ${D.map ? `<h2>The world</h2><div class="map" id="wmap"></div>${mapLegend()}<p class="meta">${Object.values(D.sites).filter(s => s.xy).length} sites. Hover for names; click to visit.</p>` : ''}
+    <div class="cards">
+      <div><h2>Great slayers</h2><ol>${beasts.map(([id, f]) => `<li>${link('h', id)} <small>${esc(f.r)}, ${f.k} kills</small></li>`).join('')}</ol></div>
+      <div><h2>Most storied lives</h2><ol>${storied.map(([id, f, n]) => `<li>${link('h', id)} <small>${esc(f.r)}, ${n} deeds</small></li>`).join('')}</ol></div>
+      <div><h2>Bloodiest battles</h2><ol>${deadliest.map(([id, c, n]) => `<li>${link('c', id)} <small>${c.y[0]}, ${n} fell</small></li>`).join('')}</ol></div>
+      <div><h2>Storied relics</h2><ol>${arts.map(([id, a]) => `<li>${link('a', id)} <small>${esc(a.t)}</small></li>`).join('')}</ol></div>
+    </div>
+    <h2>Wars</h2>
+    <div class="scroll"><table class="list"><thead><tr><th>War</th><th class="n">Years</th><th class="n">Engagements</th></tr></thead><tbody>
+    ${wars.map(w => `<tr><td>${link('c', w.id)}</td><td class="n">${w.y[0]}${w.y[1] !== w.y[0] ? '–' + (w.y[1] < 0 ? 'now' : w.y[1]) : ''}</td><td class="n">${w.sub.length}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  band($('#band'), {from: counts.length ? last - counts.length + 1 : 1, to: last, counts, wars});
+  if ($('#wmap')) worldMap($('#wmap'));
+}
+
+function entityPage(k, id) {
+  const o = D[KIND[k]][id];
+  if (!o) return notFound();
+  let head = `<h1>${esc(o.n)}</h1>`, after = [], vis = '';
+  let act = null;
+  if (k === 'h') {
+    const life = o.d >= 0 ? `${o.b < -1 ? 'before time' : o.b}–${o.d}` : `born ${o.b < -1 ? 'before time' : o.b}, living`;
+    head += `<p class="meta">${esc(cap((o.x === 'm' ? 'male ' : o.x === 'f' ? 'female ' : '') + o.r))} · ${life}${o.k ? ` · ${o.k} kills` : ''}${o.god ? ' · deity' : ''}</p>`;
+    act = activityBand(o.ev, 1, [o.b, o.d]);
+    if (o.fam) { vis += `<h2>Family</h2><div class="scroll tree" id="tree"></div><p class="meta">Dashed outlines are the dead; dashed lines are former marriages. Click anyone to visit them.</p>`; after.push(() => { familyTree($('#tree'), id); document.fonts?.ready.then(() => { if ($('#tree')) familyTree($('#tree'), id); }); }); }
+    vis += victimsView(o);
+  } else if (k === 's') {
+    head += `<p class="meta">${esc(cap(o.t || 'site'))}${o.rc ? ' · ' + esc(o.rc) : ''}${o.xy ? ` · at ${o.xy[0]}, ${o.xy[1]}` : ''}</p>`;
+    act = activityBand(o.ev);
+    if (o.xy && D.map) { vis += `<h2>Where it lies</h2><div class="map" id="wmap"></div>${mapLegend()}`; after.push(() => worldMap($('#wmap'), {ring: o.xy, focus: [o.xy], pad: 16, label: o.n})); }
+  } else if (k === 'e') {
+    head += `<p class="meta">${esc(cap(((o.r ? o.r + ' ' : '') + (o.t || 'group'))))}</p>`;
+    act = activityBand(o.ev);
+    const held = Object.entries(D.sites).filter(([, s]) => s.xy && (String(s.cv) === String(id) || String(s.ow) === String(id))).map(([sid]) => sid);
+    if (o.ten && o.ten.length) { vis += officesView(o); after.push(() => { const el = $('#offc'); if (!el) return; officesChart(el, o, false); const b = $('#offall'); if (b) b.onclick = () => { officesChart(el, o, true); b.remove(); }; }); }
+    if (held.length && D.map) { vis += `<h2>Its lands</h2><p class="meta">${held.length} ${held.length === 1 ? 'site' : 'sites'} highlighted</p><div class="map" id="wmap"></div>${mapLegend()}`; after.push(() => worldMap($('#wmap'), {highlight: held, focus: held.map(s => D.sites[s].xy), pad: 6})); }
+  } else if (k === 'a') {
+    head += `<p class="meta">${esc(cap(o.t || 'artifact'))}</p>`;
+    vis += chainView(o);
+  }
+  $('#main').innerHTML = `${head}${act ? act.html : ''}<p class="sum">${tok(cap(o.s))}</p>${vis}${evSection(o.ev)}`;
+  if (act) act.run();
+  after.forEach(f => f());
+}
+
+function colPage(id) {
+  const c = D.cols[id];
+  if (!c) return notFound();
+  const subs = c.sub.map(s => D.cols[s] ? `<tr><td>${link('c', s)}</td><td class="hide">${esc(D.cols[s].t)}</td><td class="n">${D.cols[s].y[0]}</td><td class="n">${D.cols[s].t === 'battle' ? fellOf(D.cols[s]) : ''}</td></tr>` : '').join('');
+  const parent = c.p >= 0 && D.cols[c.p] ? `<p class="meta">Part of ${link('c', c.p)}</p>` : '';
+  const battles = c.sub.map(s => [s, D.cols[s]]).filter(([, b]) => b && b.xy);
+  const warFell = c.sub.reduce((a, s) => a + (D.cols[s] ? fellOf(D.cols[s]) : 0), 0);
+  $('#main').innerHTML = `<h1>${esc(c.n)}</h1><p class="meta">${esc(cap(c.t))} · ${c.y[0]}${c.y[1] > c.y[0] ? '–' + c.y[1] : ''}${c.t === 'war' && warFell ? ` · ${warFell.toLocaleString()} fell in battle` : ''}${c.t === 'battle' && c.o ? ' · the ' + esc(c.o) : ''}</p>${parent}
+    <p class="sum">${tok(cap(c.d))}</p>
+    ${c.t === 'battle' ? battleChart(c) : ''}
+    ${c.t === 'war' ? `<h2>Battles over time</h2><div class="legend"><span><i style="background:var(--c)"></i>Attackers won</span><span><i style="background:var(--h)"></i>Defenders won</span><span>Size shows how many fell</span></div><div class="fig" id="warc" style="height:150px"><svg role="img" aria-label="Battles of this war over time"></svg></div>` : ''}
+    ${c.t === 'war' && battles.length && D.map ? `<h2>Where it was fought</h2><div class="map" id="wmap"></div>` : ''}
+    ${c.t !== 'war' && c.xy && D.map ? `<h2>Where it happened</h2><div class="map" id="wmap"></div>` : ''}
+    ${subs ? `<h2>${c.t === 'war' ? 'Battles and engagements' : 'Parts'}</h2><div class="scroll"><table class="list"><thead><tr><th>Name</th><th class="hide">Kind</th><th class="n">Year</th><th class="n">Fell</th></tr></thead><tbody>${subs}</tbody></table></div>` : ''}
+    <h2>What happened</h2>${evRows(c.ev, {all: true}).html}`;
+  if (c.t === 'war') { if ($('#warc')) warChart($('#warc'), c); if ($('#wmap')) worldMap($('#wmap'), {highlight: [], focus: battles.map(([, b]) => b.xy), pad: 6, markers: warMarkers(battles)}); }
+  else if ($('#wmap')) { const sm = c.d.match(/\{s:(\d+)\}/); worldMap($('#wmap'), {ring: c.xy, focus: [c.xy], pad: 16, label: sm && D.sites[sm[1]] ? D.sites[sm[1]].n : ''}); }
+}
+
+// ---------- visualizations ----------
+const TERRAIN = {Ocean: '#2c5a78', Lake: '#3b7aa6', Glacier: '#e6edf0', Tundra: '#b8bfae', Forest: '#4a7536', Grassland: '#a7b65e', Hills: '#9d8a56', Mountains: '#78716a', Desert: '#dcc68c', Wetland: '#67876b'};
+const RACE_COL = {dwarf: '#e2a400', human: '#d63a2f', elf: '#8e44c9', goblin: '#1d1d1d', kobold: '#ff5fa2'};
+const raceCol = r => RACE_COL[r] || (r ? '#2bb3d6' : '#ffffff');
+const terrCache = {};
+function terrainImage(px) {
+  // draw the terrain once per tile size, reuse as a data URL
+  if (terrCache[px]) return terrCache[px];
+  const M = D.map, c = document.createElement('canvas');
+  c.width = M.w * px; c.height = M.h * px;
+  const g = c.getContext('2d');
+  for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) {
+    g.fillStyle = TERRAIN[M.types[+M.t[y * M.w + x]]] || '#2c5a78';
+    g.fillRect(x * px, y * px, px, px);
+  }
+  return terrCache[px] = c.toDataURL();
+}
+function worldMap(el, opts = {}) {
+  if (!D.map) { el.innerHTML = '<p class="empty">This export has no map data (it needs legends_plus.xml).</p>'; return; }
+  const M = D.map, hi = opts.highlight ? new Set(opts.highlight.map(String)) : null;
+  // optional zoom: a square window around the given tiles
+  let [bx0, by0, bx1, by1] = [0, 0, M.w, M.h];
+  if (opts.focus && opts.focus.length) {
+    const xs = opts.focus.map(p => p[0]), ys = opts.focus.map(p => p[1]), pad = opts.pad ?? 8;
+    let x0 = minOf(xs) - pad, x1 = maxOf(xs) + pad + 1, y0 = minOf(ys) - pad, y1 = maxOf(ys) + pad + 1;
+    const span = Math.min(Math.max(x1 - x0, y1 - y0, opts.minSpan ?? 28), Math.max(M.w, M.h));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    bx0 = Math.round(Math.min(Math.max(0, cx - span / 2), M.w - span)); by0 = Math.round(Math.min(Math.max(0, cy - span / 2), M.h - span));
+    bx0 = Math.max(0, bx0); by0 = Math.max(0, by0); bx1 = Math.min(M.w, bx0 + span); by1 = Math.min(M.h, by0 + span);
+  }
+  const draw = () => {
+    const W = el.clientWidth; if (W < 50) return;
+    const S = W / (bx1 - bx0), px = Math.max(2, Math.min(8, Math.ceil(S))), FW = M.w * S, FH = M.h * S, H = (by1 - by0) * S;
+    el.style.height = H + 'px';
+    const P = (x, y) => `${((x + .5) * S).toFixed(1)},${((y + .5) * S).toFixed(1)}`;
+    let g = `<image href="${terrainImage(px)}" x="0" y="0" width="${FW}" height="${FH}" style="image-rendering:pixelated" preserveAspectRatio="none"/>`;
+    g += M.riv.map(r => { let d = ''; for (let i = 0; i < r.length; i += 2) d += (i ? 'L' : 'M') + P(r[i], r[i + 1]); return `<path d="${d}" fill="none" stroke="#3b7aa6" stroke-width="${Math.min(3, Math.max(1, S * .28)).toFixed(1)}" stroke-linejoin="round" opacity=".9"/>`; }).join('');
+    g += M.roads.map(([t, n, r]) => { let d = ''; for (let i = 0; i < r.length; i += 2) d += (i ? 'L' : 'M') + P(r[i], r[i + 1]); return `<path d="${d}" fill="none" stroke="${t === 'road' ? '#4b2e12' : '#ffffff'}" stroke-width="${Math.min(3.5, Math.max(1, S * .22)).toFixed(1)}" stroke-dasharray="${t === 'road' ? Math.min(9, S * .6).toFixed(1) + ' ' + Math.min(6, S * .4).toFixed(1) : ''}" opacity=".8"><title>${esc(n)} (${esc(t)})</title></path>`; }).join('');
+    g += M.peaks.map(([n, x, y, v]) => { const cx = (x + .5) * S, cy = (y + .5) * S, s = Math.max(4, S * .9); return `<path d="M${cx - s},${cy + s * .7}L${cx},${cy - s}L${cx + s},${cy + s * .7}Z" fill="${v ? '#c0392b' : '#f2f0ea'}" stroke="#2b2b2b" stroke-width="1"><title>${esc(n)}${v ? ' (volcano)' : ''}</title></path>`; }).join('');
+    const sites = Object.entries(D.sites).filter(([, s]) => s.xy);
+    const rr = Math.min(9, Math.max(2.2, S * .55));
+    for (const [id, s] of sites) {
+      const on = !hi || hi.has(id);
+      const [x, y] = s.xy, cx = (x + .5) * S, cy = (y + .5) * S;
+      g += `<a href="#s-${id}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(on && hi ? rr * 1.5 : rr).toFixed(1)}" fill="${raceCol(s.rc)}" stroke="${s.rc ? '#fff' : '#111'}" stroke-width="${on && hi ? 1.8 : 1}" opacity="${on ? 1 : (opts.markers ? .25 : .4)}"/></a>`;
+    }
+    for (const m of opts.markers || []) {
+      const cx = (m.xy[0] + .5) * S, cy = (m.xy[1] + .5) * S;
+      g += `<a href="${m.href}" data-nocard><circle cx="${cx}" cy="${cy}" r="${m.r}" fill="${m.c}" fill-opacity=".75" stroke="#fff" stroke-width="2.5"><title>${esc(m.t)}</title></circle></a>`;
+    }
+    if (opts.ring) {
+      const cx = (opts.ring[0] + .5) * S, cy = (opts.ring[1] + .5) * S, r = Math.max(12, S * 1.6);
+      g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#fff" stroke-width="4"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#111" stroke-width="1.5"/>`;
+      if (opts.label) { const lx = cx + r + 6, right = lx > W - 160; g += `<text x="${right ? cx - r - 6 : lx}" y="${cy + 5}" text-anchor="${right ? 'end' : 'start'}" class="mlab">${esc(opts.label)}</text>`; }
+    }
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Map"><g transform="translate(${-bx0 * S},${-by0 * S})">${g.replace(/class="mlab">/, 'class="mlab">')}</g></svg>`;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(el);
+}
+function mapLegend() {
+  const races = Object.entries(RACE_COL).map(([r, c]) => `<span><i style="background:${c};border-radius:50%"></i>${esc(cap(r))}</span>`).join('');
+  return `<div class="legend">${races}<span><i style="background:#2bb3d6;border-radius:50%"></i>Other peoples</span><span><i style="background:#fff;border:1px solid #111;border-radius:50%"></i>Unclaimed lairs and ruins</span><span><i style="background:#4b2e12;height:3px"></i>Roads</span></div>`;
+}
+
+function familyTree(el, id) {
+  const F = D.figs, me = F[id], fam = me.fam || {};
+  const fm = i => (F[i] && F[i].fam) || {};
+  const NW = 158, NH = 52, GX = 12, GY = 46;
+  const rows = [];
+  const par = [fam.fa, fam.mo].filter(i => F[i] !== undefined);
+  const gp = [];
+  for (const p of [fam.fa, fam.mo]) if (F[p] !== undefined) for (const q of [fm(p).fa, fm(p).mo]) if (F[q] !== undefined) gp.push({id: q, kid: p});
+  const sibSet = new Set();
+  for (const p of par) for (const c of fm(p).ch || []) if (String(c) !== String(id) && F[c]) sibSet.add(String(c));
+  let sibs = [...sibSet].sort((a, b) => F[a].b - F[b].b);
+  const SIBMAX = 4, KIDMAX = 8;
+  const moreSibs = Math.max(0, sibs.length - SIBMAX); sibs = sibs.slice(0, SIBMAX);
+  const sps = [...(fam.sp || []), ...(fam.xs || [])].filter(i => F[i]);
+  let kids = (fam.ch || []).filter(i => F[i]).sort((a, b) => F[a].b - F[b].b);
+  const moreKids = Math.max(0, kids.length - KIDMAX); kids = kids.slice(0, KIDMAX);
+  if (gp.length) rows.push(gp.map(o => ({...o, kind: 'gp'})));
+  if (par.length) rows.push(par.map(p => ({id: p, kind: 'p'})));
+  const mid = [...sibs.map(s => ({id: s, kind: 'sib'})), ...(moreSibs ? [{more: moreSibs, kind: 'sib'}] : []), {id, kind: 'me'}, ...sps.map(s => ({id: s, kind: 'sp', former: !(fam.sp || []).includes(s)}))];
+  rows.push(mid);
+  if (kids.length) rows.push([...kids.map(k => ({id: k, kind: 'kid'})), ...(moreKids ? [{more: moreKids, kind: 'kid'}] : [])]);
+  if (rows.length === 1 && !sps.length) { el.innerHTML = '<p class="empty">No family is recorded.</p>'; return; }
+  // the person's own row sets the axis; every other row is centred over or under them
+  const meRow = rows.indexOf(mid), meIdx = mid.findIndex(n => n.kind === 'me');
+  const axis = meIdx * (NW + GX) + NW / 2;
+  const pos = new Map();
+  rows.forEach((r, ri) => {
+    const rw = r.length * (NW + GX) - GX, x0 = ri === meRow ? 0 : axis - rw / 2;
+    r.forEach((n, i) => { n.x = x0 + i * (NW + GX); n.y = 2 + ri * (NH + GY); if (n.id !== undefined) pos.set(n.kind + n.id, n); });
+  });
+  const all = rows.flat(), minX = minOf(all.map(n => n.x)), maxX = maxOf(all.map(n => n.x + NW));
+  all.forEach(n => n.x += 2 - minX);
+  const width = maxX - minX + 4, height = rows.length * (NH + GY) - GY + 4;
+  const C = n => [n.x + NW / 2, n.y, n.y + NH];
+  let lines = '';
+  const elbow = (xs, yTop, kids) => { // parents' midpoint down to each child
+    const xm = xs.reduce((a, b) => a + b, 0) / xs.length, yb = yTop + GY / 2;
+    lines += `<path d="M${xm},${yTop} V${yb}"/>`;
+    for (const k of kids) { const [cx, cy] = C(k); lines += `<path d="M${xm},${yb} H${cx} V${cy}"/>`; }
+    if (xs.length === 2) lines += `<path d="M${xs[0]},${yTop - NH / 2} H${xs[1]}" stroke-dasharray="3 3"/>`;
+  };
+  if (gp.length) for (const p of par) { const g2 = gp.filter(o => String(o.kid) === String(p)).map(o => pos.get('gp' + o.id)).filter(Boolean); const pn = pos.get('p' + p); if (g2.length && pn) elbow(g2.map(n => C(n)[0]), g2[0].y + NH, [pn]); }
+  if (par.length) { const pn = par.map(p => pos.get('p' + p)); const kidsRow = mid.filter(n => n.kind === 'sib' || n.kind === 'me'); elbow(pn.map(n => C(n)[0]), pn[0].y + NH, kidsRow); }
+  const meN = pos.get('me' + id);
+  for (const s of sps) { const sn = pos.get('sp' + s); lines += `<path d="M${meN.x + NW},${meN.y + NH / 2} H${sn.x}" ${!(fam.sp || []).includes(s) ? 'stroke-dasharray="4 4"' : ''}/>`; }
+  if (kids.length) elbow([C(meN)[0]], meN.y + NH, rows[rows.length - 1]);
+  const node = n => {
+    if (n.more) return `<g transform="translate(${n.x},${n.y})"><rect width="${NW}" height="${NH}" rx="6" fill="none" stroke="var(--rule)"/><text x="${NW / 2}" y="${NH / 2 + 5}" text-anchor="middle" class="ft2">and ${n.more} more</text></g>`;
+    const f = F[n.id], dead = f.d >= 0;
+    const yrs = f.b < -1 ? (dead ? 'ancient–' + f.d : 'ancient') : dead ? `${f.b}–${f.d}` : `b. ${f.b}`;
+    const tag = {gp: 'grandparent', p: f.x === 'f' ? 'mother' : f.x === 'm' ? 'father' : 'parent', sib: 'sibling', sp: n.former ? 'ex-spouse' : 'spouse', kid: 'child', me: ''}[n.kind];
+    // race only when it differs from the person the tree is about
+    const line2 = [n.kind === 'me' || f.r !== me.r ? f.r : '', yrs, tag].filter(Boolean).join(' · ');
+    const inner = NW - 20;
+    const body = `<rect width="${NW}" height="${NH}" rx="6" fill="${n.kind === 'me' ? 'var(--ink)' : 'var(--panel)'}" stroke="${n.kind === 'me' ? 'var(--ink)' : 'var(--rule)'}" ${dead && n.kind !== 'me' ? 'stroke-dasharray="4 3"' : ''}/>
+      <g clip-path="url(#ftclip)"><text x="10" y="21" class="ft1" ${n.kind === 'me' ? 'style="fill:var(--bg)"' : ''}>${esc(fit(f.n, inner, F1))}</text>
+      <text x="10" y="40" class="ft2" ${n.kind === 'me' ? 'style="fill:var(--bg);opacity:.8"' : ''}>${esc(fit(line2, inner, F2))}</text></g>`;
+    return n.kind === 'me' ? `<g transform="translate(${n.x},${n.y})">${body}<title>${esc(f.n)}</title></g>` : `<a href="#h-${n.id}"><g transform="translate(${n.x},${n.y})" class="fnode">${body}</g></a>`;
+  };
+  // measure with the font the page is really showing, so long names are shortened instead of spilling out
+  const probe = el.ownerDocument.createElement('span'); probe.className = 'ftprobe'; el.appendChild(probe);
+  const ff = getComputedStyle(probe).fontFamily; probe.remove();
+  const F1 = `600 14px ${ff}`, F2 = `13px ${ff}`;
+  el.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Family tree"><defs><clipPath id="ftclip"><rect x="8" y="0" width="${NW - 16}" height="${NH}"/></clipPath></defs><g fill="none" stroke="var(--mute)" stroke-width="1.3">${lines}</g>${all.map(node).join('')}</svg>`;
+  el.scrollLeft = Math.max(0, meN.x + NW / 2 - el.clientWidth / 2);
+}
+
+const fitCtx = document.createElement('canvas').getContext('2d');
+function fit(s, max, font) {
+  fitCtx.font = font;
+  if (fitCtx.measureText(s).width <= max) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fitCtx.measureText(s.slice(0, m).trimEnd() + '…').width <= max) lo = m; else hi = m - 1; }
+  return s.slice(0, lo).trimEnd() + '…';
+}
+function barRows(items, max, color) { // [[label, total, part]]
+  return items.map(([l, n, d]) => `<div class="brow"><span class="bl">${esc(l)}</span><span class="bt"><i style="width:${(n / max * 100).toFixed(1)}%;background:${color}"><b style="width:${n ? (d / n * 100).toFixed(1) : 0}%"></b></i></span><span class="bv">${n.toLocaleString()}${d ? ` <small>${d} fell</small>` : ''}</span></div>`).join('');
+}
+function battleChart(c) {
+  if (!c.sq || (!c.sq.a.length && !c.sq.d.length)) return '';
+  const max = Math.max(1, ...c.sq.a.map(r => r[1]), ...c.sq.d.map(r => r[1]));
+  const tot = s => s.reduce((a, r) => [a[0] + r[1], a[1] + r[2]], [0, 0]);
+  const [an, ad] = tot(c.sq.a), [dn, dd] = tot(c.sq.d);
+  const won = c.o === 'attacker won' ? 'a' : c.o === 'defender won' ? 'd' : '';
+  return `<h2>The forces</h2><div class="sides">
+    <div><h3>Attackers ${won === 'a' ? '<span class="win">won</span>' : ''}</h3><p class="meta">${an.toLocaleString()} fought, ${ad.toLocaleString()} fell</p>${barRows(c.sq.a, max, 'var(--c)')}${c.hfa && c.hfa.length ? `<p class="meta">Notable: ${c.hfa.filter(h => D.figs[h]).map(h => link('h', h)).join(', ')}</p>` : ''}</div>
+    <div><h3>Defenders ${won === 'd' ? '<span class="win">won</span>' : ''}</h3><p class="meta">${dn.toLocaleString()} fought, ${dd.toLocaleString()} fell</p>${barRows(c.sq.d, max, 'var(--h)')}${c.hfd && c.hfd.length ? `<p class="meta">Notable: ${c.hfd.filter(h => D.figs[h]).map(h => link('h', h)).join(', ')}</p>` : ''}</div>
+  </div><p class="meta">Each bar is a people's whole force; the dark end is how many of them fell.</p>`;
+}
+const fellOf = c => c.sq ? [...c.sq.a, ...c.sq.d].reduce((a, r) => a + r[2], 0) : 0;
+function warChart(el, c) {
+  const bs = c.sub.map(s => [s, D.cols[s]]).filter(([, b]) => b && b.t === 'battle');
+  if (!bs.length) { el.remove(); return; }
+  const y0 = c.y[0], y1 = Math.max(c.y[1] < 0 ? D.world.last : c.y[1], ...bs.map(([, b]) => b.y[0]));
+  const s = el.querySelector('svg'), maxF = Math.max(1, ...bs.map(([, b]) => fellOf(b)));
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight, L = 32, R = 32, T = 18, B = 30; if (W < 80) return;
+    const x = y => L + (y1 === y0 ? .5 : (y - y0) / (y1 - y0)) * (W - L - R);
+    const lanes = {}; let g = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--rule)"/>`;
+    for (const [id, b] of bs) {
+      const k = b.y[0]; lanes[k] = (lanes[k] || 0) + 1;
+      const r = 4 + Math.sqrt(fellOf(b) / maxF) * 20, cy = H - B - 8 - r - ((lanes[k] - 1) % 3) * 16;
+      g += `<a href="#c-${id}" data-nocard><circle cx="${x(k).toFixed(1)}" cy="${Math.max(T + r, cy).toFixed(1)}" r="${r.toFixed(1)}" fill="${b.o === 'attacker won' ? 'var(--c)' : 'var(--h)'}" fill-opacity=".55" stroke="${b.o === 'attacker won' ? 'var(--c)' : 'var(--h)'}"><title>${esc(b.n)} (${k}): ${fellOf(b)} fell, ${esc(b.o || 'outcome unknown')}</title></circle></a>`;
+    }
+    const step = Math.max(1, Math.ceil((y1 - y0) / (W < 520 ? 4 : 8)));
+    for (let y = y0; y <= y1; y += step) g += `<text x="${x(y)}" y="${H - 8}" text-anchor="middle">${y}</text>`;
+    s.innerHTML = g;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(s);
+}
+function warMarkers(battles) {
+  // several battles often happen at one place: one marker per place, sized by everyone who fell there
+  const at = new Map();
+  for (const [s, b] of battles) {
+    const k = b.xy.join(','), m = at.get(k) || {xy: b.xy, n: 0, fell: 0, aw: 0, first: s, names: []};
+    m.n++; m.fell += fellOf(b); if (b.o === 'attacker won') m.aw++; m.names.push(`${b.n} (${b.y[0]})`); at.set(k, m);
+  }
+  return [...at.values()].map(m => ({xy: m.xy, r: 7 + Math.sqrt(m.fell) * 1.5, c: m.aw * 2 >= m.n ? '#d63a2f' : '#1aa0b8', href: '#c-' + m.first,
+    t: `${m.n} ${m.n === 1 ? 'battle' : 'battles'}, ${m.fell} fell: ${m.names.slice(0, 6).join('; ')}${m.n > 6 ? '…' : ''}`}));
+}
+function officesView(e) {
+  if (!e.ten || !e.ten.length) return '';
+  const top = e.off[0], line = e.ten.filter(r => r[0] === top[0] && D.figs[r[1]]);
+  const plural = n => n.endsWith('s') ? n : n.endsWith('y') && !/[aeiou]y$/.test(n) ? n.slice(0, -1) + 'ies' : n + 's';
+  const succ = line.map(([, h, sy, ey, how]) => `${link('h', h)} <span class="meta">(${sy}–${ey < 0 ? '' : ey}${how === 'd' ? ', died in office' : how === 'o' ? ', overthrown' : ''})</span>`).join(' → ');
+  return `<h2>Offices over time</h2>
+    <div class="legend"><span><i style="background:var(--bar1)"></i><i style="background:var(--bar2);margin-left:-4px"></i>Successive holders</span><span><i style="background:var(--ink)"></i>End mark: died in office</span><span><i style="background:#e8302a"></i>Red end mark: overthrown</span></div>
+    <div class="fig offices" id="offc"><svg role="img" aria-label="Who held each office, year by year"></svg></div>
+    ${e.off.length > 8 ? `<div class="ctrl"><button class="btn" id="offall">Show all ${e.off.length} offices</button></div>` : ''}
+    ${line.length ? `<p class="succ"><b>${esc(cap(plural(top[1])))}:</b> ${succ}</p>` : ''}`;
+}
+function officesChart(el, e, all) {
+  const s = el.querySelector('svg');
+  const offs = all ? e.off : e.off.slice(0, 8);
+  const rows = new Map(offs.map((o, i) => [o[0], i]));
+  const ten = e.ten.filter(r => rows.has(r[0]) && D.figs[r[1]]);
+  const last = D.world.last, y0 = Math.max(1, minOf(ten.map(r => r[2]))), y1 = last;
+  const RH = 30, T = 4, B = 26;
+  el.style.height = (offs.length * RH + T + B) + 'px';
+  const draw = () => {
+    const W = s.clientWidth; if (W < 120) return;
+    const LW = W < 520 ? 96 : 150, R = 14, H = offs.length * RH + T + B;
+    const x = y => LW + (y - y0) / Math.max(1, y1 - y0 + 1) * (W - LW - R);
+    const ff = getComputedStyle(el).fontFamily, F = `13px ${ff}`;
+    let g = '';
+    offs.forEach((o, i) => {
+      const y = T + i * RH;
+      if (i % 2 === 0) g += `<rect x="0" y="${y}" width="${W}" height="${RH}" fill="var(--panel)"/>`;
+      g += `<text x="6" y="${y + RH / 2 + 5}" class="olab">${esc(fit(cap(o[1]), LW - 12, F))}</text>`;
+    });
+    const k = {};
+    for (const [pid, h, sy, ey, how, tl] of ten) {
+      const i = rows.get(pid), y = T + i * RH, f = D.figs[h];
+      const a = x(Math.max(sy, y0)), b = ey < 0 ? x(last + 1) : Math.max(x(ey), x(Math.max(sy, y0) + 1)), wdt = Math.max(2, b - a - 1);
+      k[pid] = (k[pid] || 0) + 1;
+      const title = `${f.n}, ${tl || e.off.find(q => q[0] === pid)[1]} ${sy}–${ey < 0 ? 'now' : ey}${how === 'd' ? ' (died in office)' : how === 'o' ? ' (overthrown)' : ''}`;
+      let label = wdt > 34 ? fit(f.n.split(' ').slice(0, 2).join(' '), wdt - 14, F) : ''; if (label.length < 4) label = '';
+      const cap = how ? Math.min(5, wdt / 3) : 0;
+      g += `<a href="#h-${h}" data-nocard><rect x="${a.toFixed(1)}" y="${y + 4}" width="${wdt.toFixed(1)}" height="${RH - 8}" rx="3" fill="${k[pid] % 2 ? 'var(--bar1)' : 'var(--bar2)'}"><title>${esc(title)}</title></rect>`
+        + (cap ? `<rect x="${(a + wdt - cap).toFixed(1)}" y="${y + 4}" width="${cap.toFixed(1)}" height="${RH - 8}" fill="${how === 'o' ? '#e8302a' : 'var(--ink)'}" pointer-events="none"/>` : '')
+        + (label ? `<text x="${(a + 4).toFixed(1)}" y="${y + RH / 2 + 5}" class="obar">${esc(label)}</text>` : '') + `</a>`;
+    }
+    const step = Math.max(5, Math.ceil((y1 - y0) / (W < 520 ? 4 : 8) / 5) * 5);
+    for (let yy = Math.ceil(y0 / step) * step; yy <= y1; yy += step) g += `<text x="${x(yy).toFixed(1)}" y="${H - 6}" text-anchor="middle">${yy}</text>`;
+    s.innerHTML = g;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(s);
+}
+function chainView(a) {
+  if (!a.chain || !a.chain.length) return '';
+  const rows = [];
+  for (const r of a.chain) {
+    const prev = rows[rows.length - 1];
+    if (prev && r[1] === 'Coveted' && prev[1] === 'Coveted') { prev[2] += '\u0001' + r[2]; prev.y1 = r[0]; }
+    else rows.push([...r]);
+  }
+  const whoList = s => s.split('\u0001').filter(Boolean).map(tok).join(', ');
+  return `<h2>Hands it passed through</h2><ol class="chain">${rows.map(r => { const [y, verb, who, where] = r; return `<li><span class="cy">${y}${r.y1 && r.y1 !== y ? '–' + r.y1 : ''}</span><b>${esc(verb)}</b> ${verb === 'Lost' ? '' : who ? (verb === 'Given' ? 'to ' : 'by ') + whoList(who) : ''}${where ? ` <span class="meta">${/^\{/.test(where) ? 'at ' + tok(where) : 'in ' + esc(where)}</span>` : ''}</li>`; }).join('')}</ol>`;
+  return `<h2>Hands it passed through</h2><ol class="chain">${a.chain.map(([y, verb, who, where]) => `<li><span class="cy">${y}</span><b>${esc(verb)}</b> ${verb === 'Lost' ? '' : who ? (verb === 'Given' ? 'to ' : verb === 'Made' ? 'by ' : 'by ') + tok(who) : ''}${where ? ` <span class="meta">${/^\{/.test(where) ? 'at ' + tok(where) : 'in ' + esc(where)}</span>` : ''}</li>`).join('')}</ol>`;
+}
+function victimsView(f) {
+  if (!f.kr) return '';
+  const items = Object.entries(f.kr).sort((a, b) => b[1] - a[1]).map(([r, n]) => [r, n, 0]);
+  return `<h2>${f.k} slain</h2><div class="kills">${barRows(items, items[0][1], 'var(--c)')}</div>`;
+}
+function activityBand(ids, from, life) {
+  ids = ids.filter(i => i >= 0 && D.ev[i]);
+  if (ids.length < 4) return null;
+  const ys = ids.map(i => D.ev[i][0]);
+  const y0 = Math.max(minOf(ys), from ?? 1), y1 = life && life[1] >= 0 ? Math.min(D.world.last, Math.max(life[1], maxOf(ys))) : D.world.last;
+  return {html: `${LEGEND}<div class="fig" id="band" style="height:150px"><svg role="img" aria-label="Deeds per year"></svg></div>`,
+    run: () => band($('#band'), {from: y0, to: y1, counts: countsFor(ids, y0, y1), life})};
+}
+
+function bookPage(id) {
+  const w = D.written[id];
+  if (!w) return notFound();
+  const holders = Object.entries(D.arts).filter(([, a]) => a.s.includes(`{w:${id}}`));
+  $('#main').innerHTML = `<h1>${esc(w.n)}</h1><p class="meta">${esc(cap(w.f || 'work'))}${w.st.length ? ' · ' + esc(w.st.join(', ')) : ''}</p>
+    <p class="sum">${w.a >= 0 && D.figs[w.a] ? `Written by ${link('h', w.a)}.` : 'Author unknown.'} ${holders.length ? 'Copies are found in ' + holders.map(([aid]) => link('a', aid)).join(', ') + '.' : ''}</p>`;
+}
+
+function yearPage(y) {
+  const ids = D.years[y] || [];
+  const ys = Object.keys(D.years).map(Number).sort((a, b) => a - b);
+  const i = ys.indexOf(+y);
+  const prev = i > 0 ? ys[i - 1] : null, next = i >= 0 && i < ys.length - 1 ? ys[i + 1] : null;
+  const nav = `<div class="pager">${prev !== null ? `<a class="btn" href="#year-${prev}">← ${prev}</a>` : ''}${next !== null ? `<a class="btn" href="#year-${next}">${next} →</a>` : ''}</div>`;
+  const r = evRows(ids);
+  $('#main').innerHTML = `<h1>The year ${y}</h1><p class="meta">${ids.length.toLocaleString()} recorded events</p>${nav}
+    <div class="ctrl"><label><input type="checkbox" id="minor" ${minorOn ? 'checked' : ''}> Include everyday events${r.hidden ? ` (${r.hidden} more)` : ''}</label></div>${r.html}${nav}`;
+}
+
+const LISTS = {
+  figs: {t: 'Historical figures', k: 'h', cols: ['Name', 'Race', 'Lived', 'Kills', 'Deeds'],
+    filt: o => [o.r], row: (id, o) => [link('h', id), esc(o.r), `${o.b < -1 ? '…' : o.b}–${o.d < 0 ? '' : o.d}`, o.k || '', o.ev.length],
+    sorts: {Deeds: (a, b) => b[1].ev.length - a[1].ev.length, Kills: (a, b) => b[1].k - a[1].k, Name: (a, b) => a[1].n.localeCompare(b[1].n), Born: (a, b) => a[1].b - b[1].b}},
+  sites: {t: 'Sites', k: 's', cols: ['Name', 'Kind', '', '', 'Deeds'], filt: o => [o.t],
+    row: (id, o) => [link('s', id), esc(o.t), '', '', o.ev.length], sorts: {Deeds: (a, b) => b[1].ev.length - a[1].ev.length, Name: (a, b) => a[1].n.localeCompare(b[1].n)}},
+  ents: {t: 'Realms and orders', k: 'e', cols: ['Name', 'Kind', 'Race', '', 'Deeds'], filt: o => [o.t],
+    row: (id, o) => [link('e', id), esc(o.t), esc(o.r), '', o.ev.length], sorts: {Deeds: (a, b) => b[1].ev.length - a[1].ev.length, Name: (a, b) => a[1].n.localeCompare(b[1].n)}},
+  arts: {t: 'Artifacts', k: 'a', cols: ['Name', 'Item', '', '', 'Deeds'], filt: o => [o.t],
+    row: (id, o) => [link('a', id), esc(o.t), '', '', o.ev.length], sorts: {Deeds: (a, b) => b[1].ev.length - a[1].ev.length, Name: (a, b) => a[1].n.localeCompare(b[1].n)}},
+  cols: {t: 'Wars, battles and other episodes', k: 'c', cols: ['Name', 'Kind', 'Year', '', 'Events'], filt: o => [o.t], major: o => !EVERYDAY.has(o.t),
+    row: (id, o) => [link('c', id), esc(o.t), o.y[0], '', o.ev.length], sorts: {Year: (a, b) => a[1].y[0] - b[1].y[0], Events: (a, b) => b[1].ev.length - a[1].ev.length, Name: (a, b) => a[1].n.localeCompare(b[1].n)}},
+  written: {t: 'Written works', k: 'w', cols: ['Title', 'Form', 'Author', '', ''], filt: o => [o.f],
+    row: (id, o) => [link('w', id), esc(o.f), o.a >= 0 && D.figs[o.a] ? link('h', o.a) : '', '', ''], sorts: {Title: (a, b) => a[1].n.localeCompare(b[1].n), Form: (a, b) => a[1].f.localeCompare(b[1].f)}},
+};
+const listState = {};
+const EVERYDAY = new Set(['occasion', 'competition', 'procession', 'performance', 'ceremony', 'journey']);
+function listPage(key) {
+  const L = LISTS[key], st = listState[key] ||= {page: 0, sort: Object.keys(L.sorts)[0], filt: L.major ? '*major' : '', alive: false};
+  const all = Object.entries(D[key]);
+  const kinds = [...new Set(all.map(([, o]) => L.filt(o)[0]).filter(Boolean))].sort();
+  let rows = all.filter(([, o]) => (!st.filt || (st.filt === '*major' ? L.major(o) : st.filt === '*everyday' ? !L.major(o) : L.filt(o)[0] === st.filt)) && (!st.alive || o.d < 0));
+  rows.sort(L.sorts[st.sort]);
+  const per = 100, pages = Math.max(1, Math.ceil(rows.length / per));
+  st.page = Math.min(st.page, pages - 1);
+  const show = rows.slice(st.page * per, st.page * per + per);
+  const used = L.cols.map((c, i) => c !== '');
+  $('#main').innerHTML = `<h1>${L.t}</h1><p class="meta">${rows.length.toLocaleString()} of ${all.length.toLocaleString()}</p>
+    <div class="ctrl">
+      <select id="lf" aria-label="Filter by kind">${L.major ? `<option value="*major" ${st.filt === '*major' ? 'selected' : ''}>Wars, battles and conflicts</option><option value="*everyday" ${st.filt === '*everyday' ? 'selected' : ''}>Festivals and journeys</option>` : ''}<option value="" ${st.filt === '' ? 'selected' : ''}>All kinds</option>${kinds.map(k => `<option ${k === st.filt ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+      <select id="ls" aria-label="Sort">${Object.keys(L.sorts).map(s => `<option ${s === st.sort ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      ${key === 'figs' ? `<label><input type="checkbox" id="la" ${st.alive ? 'checked' : ''}> Living only</label>` : ''}
+    </div>
+    <div class="scroll"><table class="list"><thead><tr>${L.cols.map((c, i) => used[i] ? `<th class="${i >= 3 ? 'n' : ''} ${i === 2 ? 'hide' : ''}">${c}</th>` : '').join('')}</tr></thead><tbody>
+    ${show.map(([id, o]) => '<tr>' + L.row(id, o).map((v, i) => used[i] ? `<td class="${i >= 3 ? 'n' : ''} ${i === 2 ? 'hide' : ''}">${v}</td>` : '').join('') + '</tr>').join('')}
+    </tbody></table></div>
+    <div class="pager"><button class="btn" id="pp" ${st.page ? '' : 'disabled'}>← Previous</button><span class="meta" style="margin:0">Page ${st.page + 1} of ${pages}</span><button class="btn" id="pn" ${st.page < pages - 1 ? '' : 'disabled'}>Next →</button></div>`;
+  $('#lf').onchange = e => { st.filt = e.target.value; st.page = 0; listPage(key); };
+  $('#ls').onchange = e => { st.sort = e.target.value; st.page = 0; listPage(key); };
+  if ($('#la')) $('#la').onchange = e => { st.alive = e.target.checked; st.page = 0; listPage(key); };
+  $('#pp').onclick = () => { st.page--; listPage(key); scrollTo(0, 0); };
+  $('#pn').onclick = () => { st.page++; listPage(key); scrollTo(0, 0); };
+}
+
+// ---------- hover cards: a short look at anyone or anything without leaving the page ----------
+function cardHtml(k, id) {
+  const o = D[KIND[k]][id]; if (!o) return '';
+  let meta = '', body = '';
+  const life = f => f.d >= 0 ? `${f.b < -1 ? 'ancient' : f.b}–${f.d}` : f.b < -1 ? 'ancient, living' : `born ${f.b}, living`;
+  if (k === 'h') {
+    meta = [cap((o.x === 'm' ? 'male ' : o.x === 'f' ? 'female ' : '') + o.r), life(o), o.k ? o.k + ' kills' : '', o.god ? 'deity' : ''].filter(Boolean).join(' · ');
+    body = o.s;
+  } else if (k === 's') { meta = [cap(o.t || 'site'), o.rc].filter(Boolean).join(' · '); body = o.s; }
+  else if (k === 'e') { meta = cap(((o.r ? o.r + ' ' : '') + (o.t || 'group'))); body = o.s; }
+  else if (k === 'a') { meta = cap(o.t || 'artifact'); body = o.s; }
+  else if (k === 'c') { meta = `${cap(o.t)} · ${o.y[0]}${o.y[1] > o.y[0] ? '–' + o.y[1] : ''}${o.t === 'battle' && fellOf(o) ? ` · ${fellOf(o)} fell` : ''}`; body = o.d; }
+  else if (k === 'w') { meta = cap(o.f || 'work'); body = o.a >= 0 && D.figs[o.a] ? `Written by ${D.figs[o.a].n}.` : ''; }
+  // the first sentence or two is enough for a glance
+  let txt = plain(body), out = '';
+  for (const s of txt.split(/(?<=\.)\s+/)) { if (out && out.length + s.length > 260) break; out += (out ? ' ' : '') + s; if (out.length > 160) break; }
+  if (out.length > 300) out = out.slice(0, 290).replace(/\s+\S*$/, '') + '…';
+  const n = (o.ev || []).filter(i => i >= 0 && D.ev[i] && !D.ev[i][4]).length;
+  return `<b class="hcn ${k}">${esc(o.n)}</b><span class="hcm">${esc(meta)}</span>${out ? `<span class="hcb">${esc(cap(out))}</span>` : ''}${n ? `<span class="hcm">${n} notable ${n === 1 ? 'deed' : 'deeds'} recorded</span>` : ''}`;
+}
+let cardTimer = 0, cardFor = null;
+function hideCard() { clearTimeout(cardTimer); cardFor = null; const c = $('#hc'); if (c) c.hidden = true; }
+function placeCard(x, y) {
+  const c = $('#hc'), r = c.getBoundingClientRect(), pad = 14;
+  let left = x + pad, top = y + pad;
+  if (left + r.width > innerWidth - 8) left = Math.max(8, x - r.width - pad);
+  if (top + r.height > innerHeight - 8) top = Math.max(8, y - r.height - pad);
+  c.style.left = left + 'px'; c.style.top = top + 'px';
+}
+document.addEventListener('mouseover', e => {
+  if (!D || !matchMedia('(hover: hover)').matches) return;
+  const a = e.target.closest('a[href^="#"]'); if (!a || a === cardFor) return;
+  const m = a.getAttribute('href').match(/^#([hseacw])-(\d+)$/);
+  if (!m || a.hasAttribute('data-nocard') || a.closest('#trail, nav, #res')) { if (!a.closest('#hc')) hideCard(); return; }
+  hideCard(); cardFor = a;
+  const x = e.clientX, y = e.clientY;
+  cardTimer = setTimeout(() => {
+    const html = cardHtml(m[1], m[2]); if (!html || cardFor !== a) return;
+    const c = $('#hc'); c.innerHTML = html; c.hidden = false; placeCard(x, y);
+  }, 280);
+});
+document.addEventListener('mouseout', e => { const a = e.target.closest('a[href^="#"]'); if (a && a === cardFor && !a.contains(e.relatedTarget)) hideCard(); });
+addEventListener('scroll', hideCard, {passive: true});
+
+function notFound() { $('#main').innerHTML = `<h1>Lost to history</h1><p class="sum">Nothing is recorded here. <a href="#home">Return to the beginning.</a></p>`; }
+
+function route() {
+  if (!D) return;
+  const h = location.hash.slice(1) || 'home';
+  SELF = h; hideCard();
+  let m;
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
+  if (h === 'home') home();
+  else if ((m = h.match(/^list-(\w+)$/)) && LISTS[m[1]]) listPage(m[1]);
+  else if ((m = h.match(/^year-(-?\d+)$/))) yearPage(m[1]);
+  else if ((m = h.match(/^c-(\d+)$/))) colPage(m[1]);
+  else if ((m = h.match(/^w-(\d+)$/))) bookPage(m[1]);
+  else if ((m = h.match(/^([hsea])-(\d+)$/))) entityPage(m[1], m[2]);
+  else notFound();
+  $('#res').style.display = 'none';
+  // in-page history, since browser Back doesn't always reach pages shown inside another site
+  const title = ($('#main h1') || {}).textContent || h;
+  if (jumping) jumping = false;
+  else if (!trail.length || trail[trail.length - 1].h !== h) { trail.push({h, t: title}); if (trail.length > 100) trail.shift(); }
+  else trail[trail.length - 1].t = title;
+  drawTrail();
+}
+let trail = [], jumping = false;
+function jumpTo(i) { trail.length = i + 1; jumping = true; if (location.hash.slice(1) === trail[i].h) { jumping = false; route(); } else location.hash = trail[i].h; }
+function drawTrail() {
+  const el = $('#trail');
+  if (trail.length < 2) { el.hidden = true; el.innerHTML = ''; return; }
+  const first = Math.max(0, trail.length - 5);
+  el.hidden = false;
+  el.innerHTML = `<button class="btn" id="back" title="Back (Alt+Left)">← Back</button>` +
+    (first > 0 ? '<span class="sep">…</span>' : '') +
+    trail.slice(first).map((s, k) => {
+      const i = first + k;
+      return i === trail.length - 1 ? `<b>${esc(s.t)}</b>` : `<a href="#${esc(s.h)}" data-i="${i}">${esc(s.t)}</a><span class="sep">›</span>`;
+    }).join('');
+  $('#back').onclick = () => jumpTo(trail.length - 2);
+  el.querySelectorAll('a[data-i]').forEach(a => a.onclick = e => { e.preventDefault(); jumpTo(+a.dataset.i); });
+}
+
+// ---------- search ----------
+let IDX = [];
+function buildIndex() {
+  const label = {h: o => o.r, s: o => o.t, e: o => o.t, a: o => o.t, c: o => o.t, w: o => o.f};
+  for (const k of Object.keys(KIND)) for (const [id, o] of Object.entries(D[KIND[k]])) IDX.push([o.n.toLowerCase(), k, id, o.n, label[k](o) || '', (o.ev || []).length]);
+}
+function search(q) {
+  q = q.trim().toLowerCase();
+  const res = $('#res');
+  if (q.length < 2) { res.style.display = 'none'; return; }
+  const hits = [];
+  for (const r of IDX) { const p = r[0].indexOf(q); if (p >= 0) hits.push([p === 0 ? 0 : r[0].includes(' ' + q) ? 1 : 2, -r[5], r]); }
+  hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  res.innerHTML = hits.slice(0, 30).map(([, , r]) => `<a class="${r[1]}" href="#${r[1]}-${r[2]}"><span>${esc(r[3])}</span><small>${esc(r[4])}</small></a>`).join('') || '<a href="#home"><span class="empty">No match</span></a>';
+  res.style.display = 'block';
+}
+
+function start(d) {
+  D = d; IDX = []; trail = [];
+  document.body.classList.remove('pick');
+  document.title = D.world.n + ' Chronicle';
+  $('#wn').textContent = D.world.n;
+  $('#alt').textContent = D.world.alt;
+  $('#openw').hidden = !HAS_PY;
+  const n = k => Object.keys(D[k]).length.toLocaleString();
+  $('#nav').innerHTML = `<a href="#home">Overview</a><a href="#list-figs">Figures <span>${n('figs')}</span></a><a href="#list-sites">Sites <span>${n('sites')}</span></a><a href="#list-ents">Realms <span>${n('ents')}</span></a><a href="#list-arts">Artifacts <span>${n('arts')}</span></a><a href="#list-cols">Wars &amp; episodes <span>${Object.values(D.cols).filter(c => !EVERYDAY.has(c.t)).length.toLocaleString()}</span></a><a href="#list-written">Books <span>${n('written')}</span></a><a href="#year-1">Year by year</a>`;
+  buildIndex();
+  route();
+}
+const fail = err => { $('#main').innerHTML = `<h1>The chronicle would not open</h1><p class="sum">${esc(err.message || err)}. This page needs a current browser (Chrome, Edge, Firefox or Safari).</p>`; };
+
+// ---------- reading a world from the player's own files ----------
+const SLAB_SVG = `<svg viewBox="0 0 240 150" aria-hidden="true"><path d="M30 138 L48 30 Q120 8 192 30 L210 138 Z" fill="color-mix(in srgb,var(--ink) 8%,var(--bg))" stroke="var(--ink)" stroke-width="2"/><path d="M48 30 Q120 8 192 30" fill="none" stroke="var(--a)" stroke-width="5"/>${[0,1,2,3,4].map(i => `<path d="M${70 - i*3} ${52 + i*16} H${170 + i*3}" stroke="var(--mute)" stroke-width="3" stroke-dasharray="${9 + i} 6"/>`).join('')}<path d="M120 60 v52 M100 92 l20 20 20-20" fill="none" stroke="var(--h)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+let picked = {legends: null, plus: null};
+function picker(msg) {
+  document.body.classList.add('pick');
+  $('#wn').textContent = 'Legends Reader'; $('#alt').textContent = 'for Dwarf Fortress'; $('#openw').hidden = true;
+  document.title = 'Legends Reader';
+  picked = {legends: null, plus: null};
+  $('#main').innerHTML = `<h1>Read your world's history</h1>
+    <p class="meta">Turns a Dwarf Fortress legends export into a linked chronicle of every figure, place, realm, relic and war. Your files stay on your computer; nothing is uploaded.</p>
+    ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+    <div class="drop">
+      <label class="slab" id="slab" for="files">${SLAB_SVG}
+        <span class="big">Drop your legends files here</span>
+        <p>or click to choose them. Pick <b>legends.xml</b> and, if you have it, <b>legends_plus.xml</b> together.</p>
+        <p class="chosen" id="chosen"></p>
+        <input id="files" type="file" accept=".xml" multiple>
+      </label>
+      <div class="how"><h2 style="margin-top:0">Where to find them</h2><ol>
+        <li>In Dwarf Fortress, open <b>Legends</b> for your world and choose <b>Export XML</b>. If you use DFHack, it writes the extra <code>legends_plus.xml</code> at the same time, which adds sexes, relationships, item types and much more.</li>
+        <li>The files are saved in your Dwarf Fortress folder. On Steam that's usually <code>C:\\Program Files (x86)\\Steam\\steamapps\\common\\Dwarf Fortress</code>.</li>
+        <li>They're named like <code>region3-00100-01-01-legends.xml</code>. Select both and drop them here.</li></ol>
+        <p class="meta">A 100-year world takes about 15 seconds, a 250-year one about 40. The first run also downloads the reading engine (about 10 MB).</p>
+        <div id="lastw"></div>
+      </div>
+    </div>
+    <div class="ctrl"><button class="btn go" id="go" disabled>Read this world</button></div>
+    <div class="prog" id="prog" hidden><div class="pbar"><i id="pbar"></i></div><p class="log" id="plog"></p></div>`;
+  const slab = $('#slab'), inp = $('#files');
+  const take = list => {
+    for (const f of list) {
+      const nm = f.name.toLowerCase();
+      if (nm.includes('legends_plus')) picked.plus = f;
+      else if (nm.endsWith('.xml')) picked.legends = f;
+    }
+    const mb = f => (f.size / 1e6).toFixed(0) + ' MB';
+    $('#chosen').innerHTML = [picked.legends ? `✔ ${esc(picked.legends.name)} (${mb(picked.legends)})` : 'legends.xml not chosen yet',
+      picked.plus ? `✔ ${esc(picked.plus.name)} (${mb(picked.plus)})` : 'no legends_plus.xml (optional)'].join('<br>');
+    $('#go').disabled = !picked.legends;
+  };
+  inp.onchange = () => take(inp.files);
+  slab.ondragover = e => { e.preventDefault(); slab.classList.add('over'); };
+  slab.ondragleave = () => slab.classList.remove('over');
+  slab.ondrop = e => { e.preventDefault(); slab.classList.remove('over'); take(e.dataTransfer.files); };
+  $('#go').onclick = runWorld;
+  showSaved();
+}
+
+const WORKER_SRC = `
+const CDN = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+let py = null;
+const timeout = (p, ms) => Promise.race([p, new Promise((_, bad) => setTimeout(() => bad(new Error('timed out')), ms))]);
+async function engine(base) {
+  // the engine's own copy beside this page first (works on claude.ai and self-hosted sites), then the public CDN
+  let last = null;
+  for (const url of [base, CDN]) {
+    try {
+      importScripts(url + 'pyodide.js');
+      if (url !== CDN) {
+        // hosts that won't serve .zip files get the standard library as a script instead
+        try { importScripts(url + 'python_stdlib.js'); } catch (e) {}
+        if (self.__PY_STDLIB && !self.__fetchPatched) {
+          const lib = Uint8Array.from(atob(self.__PY_STDLIB), c => c.charCodeAt(0));
+          const real = self.fetch.bind(self);
+          self.fetch = (u, o) => String(u.url || u).endsWith('python_stdlib.zip') ? Promise.resolve(new Response(lib, {headers: {'Content-Type': 'application/zip'}})) : real(u, o);
+          self.__fetchPatched = true;
+        }
+      }
+      return await timeout(loadPyodide({indexURL: url}), 120000);
+    } catch (e) { last = e; }
+  }
+  throw new Error('The reading engine could not be downloaded (' + (last && last.message || last) + '). Check your internet connection, or open the copy of this page saved in your Dwarf Fortress folder');
+}
+const say = (msg, pct) => postMessage({msg, pct});
+onmessage = async ev => {
+  const {src, legends, plus, base} = ev.data;
+  try {
+    if (!py) {
+      say('Loading the reading engine…', 4);
+      py = await engine(base);
+      py.runPython(src.replace("if __name__ == '__main__':", 'if False:'));
+    }
+    py.FS.writeFile('/l.xml', new Uint8Array(legends));
+    say('Reading legends.xml…', 22);
+    py.runPython("L = load_xml('/l.xml', 'cp437')");
+    py.FS.unlink('/l.xml');
+    py.globals.set('HAS_PLUS', !!plus);
+    if (plus) {
+      py.FS.writeFile('/p.xml', new Uint8Array(plus));
+      say('Reading legends_plus.xml…', 48);
+      py.runPython("P = load_xml('/p.xml', 'utf-8')");
+      py.FS.unlink('/p.xml');
+    } else py.runPython('P = {}');
+    say('Assembling the world…', 62);
+    py.runPython('w = World(L, P)');
+    say('Writing ' + py.runPython('len(w.figs)') + ' biographies and ' + py.runPython('len(w.events)') + ' events…', 72);
+    py.globals.set('jslog', s => say(s.trim(), 85));
+    py.runPython('data = build(w, log=jslog)');
+    say('Binding the chronicle…', 95);
+    const out = py.runPython("json.dumps(data, separators=(',', ':'))");
+    py.runPython('del L, P, w, data');
+    postMessage({done: out});
+  } catch (e) { postMessage({error: String(e && e.message || e).split('\\n').slice(-3).join(' ')}); }
+};`;
+let worker = null;
+async function runWorld() {
+  $('#go').disabled = true; $('#prog').hidden = false;
+  const bar = $('#pbar'), log = $('#plog');
+  const t0 = performance.now();
+  try {
+    if (!worker) worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], {type: 'text/javascript'})));
+    const src = new TextDecoder().decode(Uint8Array.from(atob(PYSRC_B64), c => c.charCodeAt(0)));
+    log.textContent = 'Reading your files…'; bar.style.width = '2%';
+    const legends = await picked.legends.arrayBuffer();
+    const plus = picked.plus ? await picked.plus.arrayBuffer() : null;
+    const name = picked.legends.name.replace(/-legends\.xml$/i, '');
+    const json = await new Promise((ok, bad) => {
+      worker.onmessage = m => {
+        const d = m.data;
+        if (d.error) bad(new Error(d.error));
+        else if (d.done) ok(d.done);
+        else { log.textContent = d.msg; if (d.pct) bar.style.width = d.pct + '%'; }
+      };
+      worker.onerror = e => bad(new Error(e.message || 'The reading engine stopped'));
+      worker.postMessage({src, legends, plus, base: new URL('pyodide/', location.href).href}, plus ? [legends, plus] : [legends]);
+    });
+    bar.style.width = '100%';
+    const data = JSON.parse(json);
+    saveWorld({name: data.world.n + ' (' + name + ')', json, saved: Date.now(), figs: Object.keys(data.figs).length, last: data.world.last});
+    console.log('read in', ((performance.now() - t0) / 1000).toFixed(1), 's');
+    location.hash = 'home';
+    start(data);
+  } catch (e) {
+    worker?.terminate(); worker = null;
+    const msg = String(e.message || e);
+    picker(msg.startsWith('The reading engine') ? msg + '.' : 'That world could not be read: ' + msg + '. Check that you chose the legends.xml file from a Dwarf Fortress export.');
+  }
+}
+
+// remember the last world in this browser only
+function idb() { return new Promise((ok, bad) => { const r = indexedDB.open('df-legends', 1); r.onupgradeneeded = () => r.result.createObjectStore('w'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); }
+// saved worlds live in this browser only, one entry per world file
+const req = r => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+async function saveWorld(v) { try { const db = await idb(); await req(db.transaction('w', 'readwrite').objectStore('w').put(v, v.name)); } catch (e) {} }
+async function removeWorld(k) { try { const db = await idb(); await req(db.transaction('w', 'readwrite').objectStore('w').delete(k)); } catch (e) {} }
+async function listWorlds() {
+  try {
+    const db = await idb();
+    // move a world saved by the older single-slot version into the list
+    const old = await req(db.transaction('w').objectStore('w').get('last'));
+    if (old && old.name) { const tx = db.transaction('w', 'readwrite').objectStore('w'); await req(tx.put(old, old.name)); await req(tx.delete('last')); }
+    const st = db.transaction('w').objectStore('w');
+    const [keys, vals] = await Promise.all([req(st.getAllKeys()), req(st.getAll())]);
+    return keys.map((k, i) => ({key: k, ...vals[i]})).sort((a, b) => (b.saved || 0) - (a.saved || 0));
+  } catch (e) { return []; }
+}
+async function showSaved() {
+  const box = $('#lastw'); if (!box) return;
+  const ws = await listWorlds();
+  if (!ws.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h2>Saved in this browser</h2><table class="list"><tbody>${ws.map((w, i) => `<tr>
+      <td><button class="btn" data-open="${i}" style="text-align:left">${esc(w.name)}</button>${w.saved ? `<br><small class="meta">${w.figs ? w.figs.toLocaleString() + ' figures, ' : ''}${w.last ? w.last + ' years, ' : ''}read ${new Date(w.saved).toLocaleDateString()}</small>` : ''}</td>
+      <td class="n"><button class="btn" data-del="${i}" aria-label="Remove ${esc(w.name)}">Remove</button></td></tr>`).join('')}</tbody></table>`;
+  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { try { location.hash = 'home'; start(JSON.parse(ws[+b.dataset.open].json)); } catch (e) { fail(e); } });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { b.disabled = true; await removeWorld(ws[+b.dataset.del].key); showSaved(); });
+}
+
+$('#openw').onclick = () => { D = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} picker(); };
+if (HAS_DATA) unpack().then(start).catch(fail);
+else if (HAS_PY) picker();
+else fail(new Error('No world data in this page'));
+
+addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+$('#q').addEventListener('input', e => search(e.target.value));
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const a = $('#res a'); if (a) { location.hash = a.getAttribute('href'); e.target.blur(); } } if (e.key === 'Escape') $('#res').style.display = 'none'; });
+document.addEventListener('keydown', e => { if (e.altKey && e.key === 'ArrowLeft' && D && trail.length > 1) { e.preventDefault(); jumpTo(trail.length - 2); } });
+document.addEventListener('click', e => { if (!e.target.closest('.sbox')) $('#res').style.display = 'none'; });
+document.addEventListener('change', e => { if (e.target.id === 'minor') { minorOn = e.target.checked; try { localStorage.setItem('dfl-minor', minorOn ? '1' : '0'); } catch (x) {} route(); } });
+}
+</script>
+</body>
+</html>

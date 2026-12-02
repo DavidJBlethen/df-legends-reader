@@ -1,0 +1,14 @@
+# build output and the Pyodide engine (fetched by npm install)
+dist/
+node_modules/
+package-lock.json
+
+# Dwarf Fortress exports and generated chronicles: large, and yours
+*-legends.xml
+*-legends_plus.xml
+*-world_history.txt
+*-world_sites_and_pops.txt
+*-world_map.csv
+*-chronicle.html
+*.db
+__pycache__/

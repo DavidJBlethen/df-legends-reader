@@ -1,0 +1,12 @@
+{
+  "name": "df-legends-reader",
+  "private": true,
+  "description": "Turns Dwarf Fortress legends exports into a readable, linked chronicle.",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 build.py"
+  },
+  "dependencies": {
+    "pyodide": "0.26.4"
+  }
+}
