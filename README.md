@@ -39,6 +39,11 @@ or `--json data.json` for the narrated data.
   skills and kills, then their life year by year, every event written as a sentence.
 - **Family trees** spanning grandparents to children, every box a link, with each child shown under the
   partner they had them with (unmarried co-parents included).
+- **The most compelling lives**, ranked: everyone is scored on power seized or lost, intrigue, curses and dark
+  powers, captivity, violence, tragedy and lasting works, with a bonus for lives that touch several of these,
+  and each says why it ranks where it does.
+- **Curses and dark powers**: every curse laid, werebeast bite, transformation and return from death, and
+  everyone who is a vampire, werebeast or necromancer or carries some other power.
 - **A world map** drawn from the export's terrain, rivers, roads and peaks, every site coloured by its people.
   Site, realm and war pages zoom in to what matters.
 - **Battles** with each side's forces and losses; **wars** with a timeline of their battles and a map of where

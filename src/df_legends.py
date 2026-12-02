@@ -1196,6 +1196,197 @@ def is_minor(e):
     return False
 
 
+# ---- what makes a life compelling ----
+# code -> (points per occurrence, theme). The viewer holds the matching wording.
+DRAMA = {
+    'coup': (14, 'power'), 'deposed': (8, 'tragedy'), 'conspirator': (4, 'intrigue'), 'office': (5, 'power'),
+    'newpos': (3, 'power'), 'sitelead': (6, 'power'), 'persecutor': (5, 'power'),
+    'cursed': (10, 'uncanny'), 'curser': (5, 'uncanny'), 'bitten': (8, 'uncanny'), 'biter': (4, 'uncanny'),
+    'power': (5, 'uncanny'), 'transformed': (9, 'uncanny'), 'transformer': (4, 'uncanny'), 'revived': (9, 'uncanny'),
+    'raiser': (4, 'uncanny'), 'secret': (8, 'uncanny'), 'teacher': (4, 'uncanny'), 'profaned': (6, 'uncanny'),
+    'ageless': (5, 'uncanny'), 'suspect': (4, 'intrigue'), 'identity': (6, 'intrigue'), 'spymaster': (3, 'intrigue'),
+    'recruited': (3, 'intrigue'), 'corrupt': (2, 'intrigue'), 'framer': (3, 'intrigue'), 'goal': (6, 'intrigue'),
+    'thief': (4, 'intrigue'), 'convicted': (6, 'captivity'), 'interrogated': (5, 'captivity'),
+    'prisoner': (7, 'captivity'), 'enslaved': (7, 'captivity'), 'abducted': (8, 'captivity'), 'abductor': (4, 'violence'),
+    'slain': (6, 'tragedy'), 'rampage': (5, 'violence'), 'general': (4, 'violence'), 'reunion': (3, 'tragedy'),
+    'artifact': (6, 'creation'), 'work': (2, 'creation'), 'form': (4, 'creation'), 'discovery': (4, 'creation'),
+    'founder': (5, 'creation'),
+}
+DRAMA_CAP = 5        # occurrences of one kind that count, so a hundred of the same deed doesn't swamp everything else
+THEME_BONUS = 6      # for each theme beyond the first that a life touches
+
+
+def drama_roles(e):
+    """[(figure id, drama code), ...] for one raw event: who did or suffered something worth a story."""
+    t = e.get('type', '')
+    out = []
+
+    def add(code, *keys):
+        for k in keys:
+            for v in as_list(e.get(k)):
+                h = ival(v)
+                if h >= 0:
+                    out.append((h, code))
+
+    if t == 'entity overthrown':
+        add('coup', 'pos_taker_hfid'); add('deposed', 'overthrown_hfid')
+        tk = ival(e.get('pos_taker_hfid'))
+        out += [(ival(c), 'conspirator') for c in as_list(e.get('conspirator_hfid')) if ival(c) >= 0 and ival(c) != tk]
+    elif t == 'add hf entity link':
+        lk = g(e, 'link', 'link_type')
+        code = {'position': 'office', 'prisoner': 'prisoner', 'slave': 'enslaved'}.get(lk)
+        if code:
+            add(code, 'hfid', 'histfig')
+    elif t == 'add hf hf link' and g(e, 'link_type') == 'prisoner':
+        add('prisoner', 'hfid_target', 'hf_target')
+    elif t == 'create entity position':
+        add('newpos', 'histfig')
+    elif t == 'new site leader':
+        add('sitelead', 'new_leader_hfid')
+    elif t == 'entity persecuted':
+        add('persecutor', 'persecutor_hfid')
+    elif t == 'hf does interaction':
+        kind = str(g(e, 'interaction') or '').upper()
+        if 'BITE' in kind:
+            add('bitten', 'target_hfid'); add('biter', 'doer_hfid')
+        elif 'CURSE' in kind:
+            add('cursed', 'target_hfid'); add('curser', 'doer_hfid')
+        else:
+            add('power', 'target_hfid')
+    elif t == 'changed creature type':
+        add('transformed', 'changee_hfid', 'changee'); add('transformer', 'changer_hfid', 'changer')
+    elif t == 'hf revived':
+        add('revived', 'hfid'); add('raiser', 'actor_hfid')
+    elif t == 'body abused' and g(e, 'abuse_type') == 'animated':
+        add('raiser', 'histfig')
+    elif t == 'hf learns secret':
+        add('secret', 'student_hfid', 'student'); add('teacher', 'teacher_hfid', 'teacher')
+    elif t == 'hf profaned structure':
+        add('profaned', 'hist_fig_id', 'histfig')
+    elif t == 'hf confronted':
+        add('ageless' if 'ageless' in [str(r) for r in as_list(e.get('reason'))] else 'suspect', 'hfid')
+    elif t == 'assume identity':
+        add('identity', 'trickster_hfid', 'trickster')
+    elif t == 'hfs formed intrigue relationship':
+        add('spymaster', 'corruptor_hfid'); add('recruited', 'target_hfid')
+    elif t == 'failed intrigue corruption':
+        add('corrupt', 'corruptor_hfid')
+    elif t == 'failed frame attempt':
+        add('framer', 'framer_hfid')
+    elif t == 'hf gains secret goal':
+        add('goal', 'hfid')
+    elif t == 'item stolen':
+        add('thief', 'histfig')
+    elif t == 'hf convicted':
+        add('convicted', 'convicted_hfid')
+    elif t == 'hf interrogated':
+        add('interrogated', 'target_hfid')
+    elif t == 'hf abducted':
+        add('abducted', 'target_hfid'); add('abductor', 'snatcher_hfid')
+    elif t == 'hf died' and ival(g(e, 'slayer_hfid', 'slayer_hf')) >= 0:
+        add('slain', 'hfid', 'victim_hf')
+    elif t in ('hf attacked site', 'hf destroyed site'):
+        add('rampage', 'attacker_hfid')
+    elif t in ('attacked site', 'field battle'):
+        add('general', 'attacker_general_hfid', 'defender_general_hfid')
+    elif t == 'artifact created':
+        add('artifact', 'hist_figure_id', 'creator_hfid')
+    elif t == 'written content composed':
+        add('work', 'hist_figure_id')
+    elif t in ('musical form created', 'dance form created', 'poetic form created'):
+        add('form', 'hist_figure_id')
+    elif t == 'knowledge discovered' and e.get('first') is not None:
+        add('discovery', 'hfid')
+    elif t == 'created site':
+        add('founder', 'builder_hfid')
+    elif t == 'hf reunion':
+        add('reunion', 'group_1_hfid', 'group_2_hfid')
+    return out
+
+
+def compelling(w, kills):
+    """figure id -> (score, [[code, count], ...] strongest reasons first). Only figures with something to tell."""
+    counts = collections.defaultdict(collections.Counter)
+    for e in w.events.values():
+        seen = set()
+        for h, code in drama_roles(e):
+            if (h, code) not in seen and str(h) in w.figs:
+                seen.add((h, code))
+                counts[h][code] += 1
+    for h, k in kills.items():
+        if str(h) in w.figs:
+            counts[h]['kills'] = k
+    out = {}
+    for h, c in counts.items():
+        parts, themes = [], set()
+        for code, n in c.items():
+            if code == 'kills':
+                pts, theme = min(40, 6 * n ** 0.5), 'violence'
+            else:
+                per, theme = DRAMA[code]
+                pts = per * min(n, DRAMA_CAP)
+            parts.append((pts, code, n))
+            themes.add(theme)
+        score = sum(p for p, _, _ in parts) + THEME_BONUS * max(0, len(themes) - 1)
+        parts.sort(key=lambda x: -x[0])
+        out[h] = (round(score), [[code, n] for _, code, n in parts[:4]])
+    return out
+
+
+def dark_powers(w):
+    """What curses and powers each figure bears, from the figure records: figure id -> [kind, ...]."""
+    major = {}   # DEITY_MAJOR_CURSE_n -> what the curse does, from the events that laid it
+    for e in w.events.values():
+        if e.get('type') == 'hf does interaction':
+            act = str(e.get('interaction_action') or '')
+            major[str(e.get('interaction'))] = 'vampire' if 'blood' in act else 'curse'
+    out = collections.defaultdict(set)
+    # the records only list curses still active, so the dead are found through the events that cursed them
+    for e in w.events.values():
+        if e.get('type') == 'hf does interaction' and str(e.get('target_hfid')) in w.figs:
+            x = str(e.get('interaction') or '')
+            m = re.match(r'DEITY_CURSE_WEREBEAST_([A-Za-z]+)', x)
+            if m:
+                out[int(e['target_hfid'])].add('were:' + m.group(1).lower())
+            elif 'CURSE' in x.upper():
+                out[int(e['target_hfid'])].add(major.get(x, 'curse'))
+    for hid, f in w.figs.items():
+        kinds = []
+        for x in as_list(f.get('active_interaction')):
+            x = str(x)
+            m = re.match(r'DEITY_CURSE_WEREBEAST_([A-Za-z]+)', x)
+            if m:
+                kinds.append('were:' + m.group(1).lower())
+            elif x.startswith('DEITY_MAJOR_CURSE') or x.startswith('DEITY_CURSE'):
+                kinds.append(major.get(x, 'curse'))
+            elif x.startswith('SECRET_UNDEAD_RES') or x.startswith('SECRET_ANIMATE'):
+                kinds.append('undead')
+            elif x.startswith('SECRET'):
+                kinds.append('necro')
+            elif x.startswith('MYTHICAL'):
+                kinds.append('myth')
+            elif x.startswith('REGIONAL'):
+                kinds.append('regional')
+        if any(str(x).startswith('SECRET') for x in as_list(f.get('interaction_knowledge'))):
+            kinds.append('necro')
+        out[int(hid)].update(kinds)
+    return {h: sorted(k) for h, k in out.items() if k}
+
+
+# kinds of event the curses page lists, from the raw event
+def uncanny_kind(e):
+    t = e.get('type', '')
+    if t == 'hf does interaction':
+        kind = str(g(e, 'interaction') or '').upper()
+        return 'bite' if 'BITE' in kind else 'curse' if 'CURSE' in kind else 'power'
+    if t == 'body abused' and g(e, 'abuse_type') == 'animated':
+        return 'animated'
+    if t == 'hf confronted':
+        return 'ageless' if 'ageless' in [str(r) for r in as_list(e.get('reason'))] else None
+    return {'changed creature type': 'transform', 'hf revived': 'revived', 'hf learns secret': 'secret',
+            'hf profaned structure': 'profane'}.get(t)
+
+
 def build(w, log=print):
     t0 = time.time()
     # --- events ---
@@ -1312,6 +1503,20 @@ def build(w, log=print):
             figs[h]['kr'] = dict(victims[h].most_common(12))
         figs[h]['ev'] = [i for i in figs[h]['ev']]
     log('  wrote %d biographies' % len(figs))
+    # --- the most compelling lives, and curses and dark powers ---
+    for h, (sc, why) in compelling(w, kills).items():
+        if h in figs and sc > 0:
+            figs[h]['sc'], figs[h]['why'] = sc, why
+    for h, kinds in dark_powers(w).items():
+        if h in figs:
+            figs[h]['dk'] = kinds
+    uncanny = collections.defaultdict(list)
+    for eid, e in w.events.items():
+        k = uncanny_kind(e)
+        if k and int(eid) in ev_out:
+            uncanny[k].append(int(eid))
+    for k in uncanny:
+        uncanny[k].sort(key=lambda i: (ev_out[i][0], ev_out[i][1], i))
     # --- sites ---
     sites = {}
     for sid, s in w.sites.items():
@@ -1505,7 +1710,7 @@ def build(w, log=print):
     return {
         'world': {'n': w.name, 'alt': w.altname, 'last': w.last_year, 'eras': era}, 'map': wmap,
         'ev': ev_out, 'figs': figs, 'sites': sites, 'ents': ents, 'arts': arts, 'cols': cols,
-        'written': written, 'years': {str(k): v for k, v in years.items()},
+        'written': written, 'years': {str(k): v for k, v in years.items()}, 'unc': uncanny,
     }
 
 
