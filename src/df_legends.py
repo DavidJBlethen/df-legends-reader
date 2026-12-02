@@ -197,11 +197,91 @@ BATTLE_SUB = {
     'confront': '{a} confronted {b}', 'happen upon': '{a} happened upon {b}',
     'ambushed': '{a} ambushed {b}', 'surprised': '{a} surprised {b}',
     'got into a brawl': '{a} got into a brawl with {b}',
-    '2 lost after receiving wounds': '{b} escaped from {a} after being wounded',
-    '2 lost after giving wounds': '{b} wounded {a} and escaped',
-    '2 lost after mutual wounds': '{a} and {b} wounded each other before {b} escaped',
+    '2 lost after receiving wounds': '{a} attacked {b}, who fled bleeding',
+    '2 lost after giving wounds': '{a} attacked {b}, who drew blood and got away',
+    '2 lost after mutual wounds': '{a} and {b} bloodied each other before {b} broke away',
     'corner': '{a} cornered {b}', 'subdued': '{a} subdued {b}',
 }
+
+# ---- wounds ----
+# A wound names its body part only by number: its place in the creature's body as the game assembles it from
+# the body templates in its raws. The export doesn't carry bodies, so the standard humanoid body is written out
+# here (HUMANOID_NECK:2EYES:2EARS:NOSE:2LUNGS:HEART:GUTS:ORGANS:HUMANOID_JOINTS:THROAT:NECK:SPINE:BRAIN:SKULL:
+# 5FINGERS:5TOES:MOUTH:TONGUE:FACIAL_FEATURES:TEETH:RIBCAGE). Fingers and toes are made once per hand and foot,
+# in an order that isn't certain, so they're only ever "a finger" or "a toe".
+_BODY_HEAD = ['upper body', 'lower body', 'neck', 'head', 'right upper arm', 'left upper arm', 'right lower arm',
+              'left lower arm', 'right hand', 'left hand', 'right upper leg', 'left upper leg', 'right lower leg',
+              'left lower leg', 'right foot', 'left foot', 'right eye', 'left eye', 'right ear', 'left ear', 'nose',
+              'right lung', 'left lung', 'heart', 'guts', 'liver', 'stomach', 'pancreas', 'spleen', 'right kidney',
+              'left kidney', 'right shoulder', 'left shoulder', 'right elbow', 'left elbow', 'right wrist',
+              'left wrist', 'right hip', 'left hip', 'right knee', 'left knee', 'right ankle', 'left ankle',
+              'throat', 'upper spine', 'middle spine', 'lower spine', 'brain', 'skull']
+_BODY_TAIL = ['mouth', 'tongue', 'left cheek', 'right cheek', 'left eyelid', 'right eyelid', 'lower lip',
+              'upper lip'] + ['#tooth'] * 6 + ['#rib'] * 6
+
+
+def _humanoid(toes):
+    return _BODY_HEAD + ['#finger'] * 10 + ['#toe'] * (2 * toes) + _BODY_TAIL
+
+
+HUMANOID_5, HUMANOID_3 = _humanoid(5), _humanoid(3)
+# creatures whose raws begin with exactly that body (trolls add horns and tusks after it, which don't shift it)
+BODY_PLAN = {'DWARF': HUMANOID_5, 'HUMAN': HUMANOID_5, 'ELF': HUMANOID_5, 'GOBLIN': HUMANOID_5,
+             'GREMLIN': HUMANOID_5, 'TROLL': HUMANOID_5, 'OGRE': HUMANOID_5, 'KOBOLD': HUMANOID_3}
+PLURAL_PART = {'#finger': 'fingers', '#toe': 'toes', '#tooth': 'teeth', '#rib': 'ribs'}
+
+
+def body_part(w, e):
+    """The wounded part's name, or None when the creature's body isn't one we know."""
+    i = ival(e.get('body_part'), -1)
+    r = ival(e.get('woundee_race'), -1)
+    ids = getattr(w, 'creature_ids', [])
+    plan = BODY_PLAN.get(ids[r]) if 0 <= r < len(ids) else None
+    if plan is None:
+        f = w.figs.get(str(g(e, 'woundee_hfid', 'woundee')), {})
+        plan = BODY_PLAN.get(str(f.get('race', '')).upper())
+    return plan[i] if plan and 0 <= i < len(plan) else None
+
+
+def wound_sentence(w, e, a, b):
+    inj = str(g(e, 'injury_type') or '')
+    lost = g(e, 'part_lost') == 'true'
+    pick = lambda opts: opts[ival(e.get('id'), 0) % len(opts)]
+    part = body_part(w, e)
+    if not part:
+        verb = {'bludgeon': 'battered', 'slash': 'slashed', 'pierce': 'stabbed', 'gore': 'mauled', 'bite': 'bit',
+                'smash': 'smashed', 'burn': 'burned', 'tear': 'tore at'}.get(inj, 'wounded')
+        pos = w.pro(g(e, 'woundee_hfid', 'woundee'), 'pos')
+        return '%s %s %s%s' % (a, verb, b, (', tearing away part of %s body' % pos) if lost else '')
+    if part in PLURAL_PART:
+        poss, the = "one of %s's %s" % (b, PLURAL_PART[part]), 'a ' + part[1:]
+    else:
+        poss, the = "%s's %s" % (b, part), 'the ' + part
+    if lost:
+        if 'eye' in part and 'lid' not in part:
+            v = {'bludgeon': 'burst', 'pierce': 'put out', 'slash': 'cut out'}.get(inj, 'gouged out')
+        elif part == '#tooth':
+            v = 'knocked out' if inj == 'bludgeon' else 'broke out'
+        elif inj == 'slash':
+            v = pick(['cut off', 'hacked off', 'severed'])
+        elif inj == 'bludgeon':
+            return '%s smashed %s to ruin' % (a, poss)
+        elif inj == 'pierce':
+            v = 'tore away'
+        else:
+            v = pick(['tore off', 'ripped away'])
+        return '%s %s %s' % (a, v, poss)
+    if inj == 'bludgeon':
+        return pick(['%s smashed %s' % (a, poss), '%s battered %s' % (a, poss),
+                     '%s landed a crushing blow on %s' % (a, poss)])
+    if inj == 'pierce':
+        return pick(['%s stabbed %s in %s' % (a, b, the), '%s drove a point deep into %s' % (a, poss)])
+    if inj == 'slash':
+        return pick(['%s slashed %s across %s' % (a, b, the), '%s laid open %s' % (a, poss)])
+    if inj == 'gore':
+        return pick(['%s tore into %s' % (a, poss), '%s ripped open %s' % (a, poss), '%s mauled %s' % (a, poss)])
+    return '%s wounded %s in %s' % (a, b, the)
+
 
 REL = {
     'lover': 'became lovers', 'former_lover': 'stopped being lovers',
@@ -245,6 +325,7 @@ class World:
             if cid:
                 self.creature[cid.upper()] = (nice(c.get('name_singular')), nice(c.get('name_plural')))
         self.creature_list = [(nice(c.get('name_singular')), nice(c.get('name_plural'))) for c in (P.get('creature_raw', []) if P else [])]
+        self.creature_ids = [str(c.get('creature_id') or '').upper() for c in (P.get('creature_raw', []) if P else [])]
         self.rels = (P.get('historical_event_relationships', []) if P else [])
         self.last_year = max((ival(e.get('year')) for e in self.events.values()), default=0)
         self._ev_cols = collections.defaultdict(list)
@@ -430,12 +511,16 @@ def narrate(w, e):
         slayer = H(g(e, 'slayer_hfid', 'slayer_hf'), race=True)
         if not slayer and g(e, 'slayer_race'):
             slayer = a_an(w.race_name(e.get('slayer_race')))
+        art = g(e, 'artifact_id')
+        if slayer and art and ival(art) >= 0 and A(art):
+            slayer += ' with ' + A(art)
         by = ''
         if slayer and verb.startswith('was'):
             by = ' by ' + slayer
         elif slayer:
             by = ', killed by ' + slayer
-        return '%s %s%s%s.' % (v, verb, by, loc)
+        s = '%s %s%s%s.' % (v, verb, by, loc)
+        return s[0].upper() + s[1:]
 
     if t == 'change hf state':
         h = H(g(e, 'hfid')) or 'Someone'
@@ -540,11 +625,7 @@ def narrate(w, e):
     if t == 'hf wounded':
         a = H(g(e, 'wounder_hfid', 'wounder'), race=True) or 'someone'
         b = H(g(e, 'woundee_hfid', 'woundee'), race=True) or 'someone'
-        inj = nice(g(e, 'injury_type'))
-        lost = g(e, 'part_lost') == 'true'
-        how = {'bludgeon': 'battered', 'slash': 'slashed', 'pierce': 'stabbed', 'bite': 'bit', 'smash': 'smashed',
-               'burn': 'burned', 'tear': 'tore at'}.get(inj, 'wounded')
-        s = '%s %s %s%s%s.' % (a, how, b, ', severing a body part' if lost else '', loc)
+        s = wound_sentence(w, e, a, b) + loc + '.'
         return s[0].upper() + s[1:]
 
     if t in ('ceremony', 'performance', 'procession', 'competition'):

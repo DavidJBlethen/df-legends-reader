@@ -36,7 +36,8 @@ or `--json data.json` for the narrated data.
 ## What you get
 
 - **Biographies** for every figure: family, marriages, children, gods, offices, ambitions, false identities,
-  skills and kills, then their life year by year, every event written as a sentence.
+  skills and kills, then their life year by year, every event written as a sentence. Wounds name the body part
+  struck or lost (for dwarves, humans, elves, goblins, kobolds and their kin) and how it was done.
 - **Family trees** spanning grandparents to children, every box a link, with each child shown under the
   partner they had them with (unmarried co-parents included).
 - **The most compelling lives**, ranked: everyone is scored on power seized or lost, intrigue, curses and dark
