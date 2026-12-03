@@ -1204,6 +1204,20 @@ def narrate(w, e):
     return '%s took part in an event recorded as "%s"%s.' % (join_names(actors) or 'Someone', what, loc)
 
 
+def birth_sentence(w, hid, f):
+    if ival(f.get('birth_year')) < 1:
+        return None
+    par = {}
+    for l in as_list(f.get('hf_link')):
+        if isinstance(l, dict) and l.get('link_type') in ('mother', 'father') and str(l.get('hfid')) in w.figs:
+            par.setdefault(l.get('link_type'), w.H(l.get('hfid')))
+    if not par:
+        return None
+    kid = {'f': 'daughter', 'm': 'son'}.get(w.fig_sex(hid), 'child')
+    who = join_names([par[k] for k in ('mother', 'father') if k in par])
+    return '%s was born, a %s of %s.' % (w.H(hid), kid, who)
+
+
 def rel_sentence(w, r):
     a, b = w.H(r.get('source_hf')), w.H(r.get('target_hf'))
     if not a or not b:
@@ -1530,9 +1544,9 @@ def pair_index(w):
         a, b, y, rel = str(r.get('source_hf')), str(r.get('target_hf')), ival(r.get('year')), r.get('relationship')
         k = frozenset((a, b))
         if rel == 'lover':
-            love.setdefault(k, y)
+            love.setdefault(k, []).append(y)
         elif rel == 'former_lover':
-            unlove.setdefault(k, y)
+            unlove.setdefault(k, []).append(y)
         elif rel in BOND:
             for x, o in ((a, b), (b, a)):
                 bonds[x].append([int(o), y, BOND[rel]])
@@ -1577,24 +1591,35 @@ def fig_timeline(w, h, f, idx):
         segs = []
         married = p in links['spouse'] or p in links['former spouse'] or p in links['deceased spouse'] or k in wed
         ms = wed.get(k)
-        if k in love:
-            ls = love[k]
-            if married and ms is not None and ms >= ls:
-                segs.append(['l', ls, ms, None])
-            elif not married:
-                le = unlove.get(k)
-                if le is not None and le >= ls:
-                    segs.append(['l', ls, le, 'p'])
-                else:
-                    y, how = ends(ls)
-                    segs.append(['l', ls, y, how])
+        dv = split.get(k) if married and p in links['former spouse'] else None
+        # each time they fell in love is its own span, ended by parting (or by marriage, or by death)
+        spans, open_ = [], None
+        wedding = [(ms, 0)] if married and ms is not None else []
+        for y, on in sorted([(y, 1) for y in love.get(k, [])] + [(y, 0) for y in unlove.get(k, [])] + wedding):
+            if on and open_ is None:
+                open_ = y
+            elif not on and open_ is not None:
+                spans.append([open_, y, 'p'])
+                open_ = None
+        if open_ is not None:
+            spans.append([open_, None, None])
+        for ls, le, how in spans:
+            if married and ms is not None and ls <= ms:          # courtship before the wedding
+                segs.append(['l', ls, min(le, ms) if le is not None else ms, how if le is not None and le < ms else None])
+            elif married and not (dv is not None and ls >= dv):  # during the marriage, or before records began
+                continue
+            elif le is not None:
+                segs.append(['l', ls, le, how])
+            else:
+                y, how = ends(ls)
+                segs.append(['l', ls, y, how])
         if married:
-            dv = split.get(k) if p in links['former spouse'] else None
             if dv is not None and (ms is None or dv >= ms):
                 segs.append(['x', ms, dv, 'v'])
             else:
                 y, how = ends(ms)
                 segs.append(['m', ms, y, how])
+        segs.sort(key=lambda g: -1e9 if g[1] is None else g[1])
         rows.append([int(p), segs])
     out = {}
     if rows:
@@ -2014,8 +2039,19 @@ def build(w, log=print):
             continue
         rid += 1
         y = ival(r.get('year'))
-        ev_out[rid] = [y, -1, txt, [], 0 if r.get('relationship') in ('jealous_obsession', 'grudge', 'religious_persecution_grudge',
-                                                                     'jealous_relationship_grudge', 'lieutenant') else 1]
+        kind = r.get('relationship')
+        ev_out[rid] = [y, -1, txt, [], 0 if kind in ('jealous_obsession', 'grudge', 'religious_persecution_grudge',
+                                                    'jealous_relationship_grudge', 'lieutenant') else 2 if kind in ('lover', 'former_lover') else 1]
+        for x in index_text(txt):
+            refs[x].append(rid)
+    # births have no event of their own: each child born to known parents gets one.
+    # Flag 2 = family: always shown on the figures' own pages, an everyday event elsewhere.
+    for hid, f in w.figs.items():
+        txt = birth_sentence(w, hid, f)
+        if not txt:
+            continue
+        rid += 1
+        ev_out[rid] = [ival(f.get('birth_year')), ival(f.get('birth_seconds72')), txt, [], 2]
         for x in index_text(txt):
             refs[x].append(rid)
     log('  narrated %d events (%d routine ones skipped) in %.1fs' % (len(ev_out), skipped, time.time() - t0))

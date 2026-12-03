@@ -48,7 +48,8 @@ or `--json data.json` for the narrated data.
   partner they had them with (unmarried co-parents included).
 - **Loves and children over time**: a timeline for each figure with a lane per partner (lovers, marriages,
   divorces, deaths), every child a dot on the lane of the partner they had them with, and friendships and
-  grudges as they formed.
+  grudges as they formed. Couples who part and fall in love again get a span for each affair. Every birth to
+  known parents is written into the chronicle too, and always shows on the parents' and child's pages.
 - **The most compelling lives**, ranked: everyone is scored on power seized or lost, intrigue, curses and dark
   powers, captivity, violence, tragedy and lasting works, with a bonus for lives that touch several of these,
   and each says why it ranks where it does.

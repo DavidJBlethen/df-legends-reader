@@ -206,7 +206,7 @@ function evRows(ids, opts = {}) {
       y = c.y[0]; html = `<p class="col">Took part in ${link('c', -i - 1)}.</p>`;
     } else {
       const e = D.ev[i]; if (!e) continue;
-      if (e[4] && !minorOn && !opts.all) { hidden++; continue; }
+      if (e[4] && !minorOn && !opts.all && !(opts.fam && e[4] === 2)) { hidden++; continue; }
       y = e[0];
       const d = e[1] >= 0 ? `<span class="d">${when(e[0], e[1])}</span>` : '';
       html = `<p>${d}${tok(cap(e[2]))}</p>`;
@@ -219,8 +219,8 @@ function evRows(ids, opts = {}) {
   if (!out) out = `<p class="empty">No ${hidden ? 'major ' : ''}deeds recorded.</p>`;
   return {html: out, hidden};
 }
-function evSection(ids, title = 'Chronicle') {
-  const r = evRows(ids);
+function evSection(ids, title = 'Chronicle', opts = {}) {
+  const r = evRows(ids, opts);
   const toggle = `<div class="ctrl"><label><input type="checkbox" id="minor" ${minorOn ? 'checked' : ''}> Include everyday events${r.hidden ? ` (${r.hidden} more)` : ''}</label></div>`;
   return `<h2>${title}</h2>${toggle}${r.html}`;
 }
@@ -353,7 +353,7 @@ function entityPage(k, id) {
     head += `<p class="meta">${esc(cap(o.t || 'artifact'))}</p>`;
     vis += chainView(o);
   }
-  $('#main').innerHTML = `${head}${act ? act.html : ''}<p class="sum">${tok(cap(o.s))}</p>${vis}${evSection(o.ev)}`;
+  $('#main').innerHTML = `${head}${act ? act.html : ''}<p class="sum">${tok(cap(o.s))}</p>${vis}${evSection(o.ev, 'Chronicle', {fam: k === 'h'})}`;
   if (act) act.run();
   after.forEach(f => f());
 }
@@ -677,7 +677,7 @@ function relRows(id) {
 function relView(o, id) {
   if (!o.rt) return '';
   const n = relRows(id).length;
-  return fold('rt', 'Loves and children', '', `<div class="fig" id="rtl" style="height:${n * 28 + 34}px"><svg role="img" aria-label="Partners and children over time"></svg></div><p class="meta">Thin lines are lovers, thick lines marriages, dashed ones marriages that ended in divorce; a fade on the left means it began before records did. Dots are children, on the line of the partner they had them with; hollow dots died young. † marks a partner’s death. Click any name or dot.</p>`, true);
+  return fold('rt', 'Loves and children', '', `<div class="fig" id="rtl" style="height:${n * 28 + 34}px"><svg role="img" aria-label="Partners and children over time"></svg></div><p class="meta">Thin lines are lovers, with a bar where they parted; thick lines marriages, dashed ones marriages that ended in divorce; a fade on the left means it began before records did. Dots are children, on the line of the partner they had them with; hollow dots died young. † marks a partner’s death. Click any name or dot.</p>`, true);
 }
 function relTimeline(el, id) {
   const o = D.figs[id], s = el.querySelector('svg');
@@ -702,7 +702,10 @@ function relTimeline(el, id) {
         const xa = x(a ?? y0), xb = x(b ?? end), w = Math.max(3, xb - xa);
         const name = r.id != null ? D.figs[r.id].n : '';
         const tip = `${k === 'l' ? 'Lovers' : 'Married'}${name ? ' with ' + name : ''}, ${a ?? 'before records'}–${b ?? (o.d >= 0 ? o.d : 'now')}${how === 'v' ? ', then divorced' : how === 'd' ? ', until their death' : how === 'p' ? ', then parted' : ''}`;
-        if (k === 'l') g += `<rect x="${xa}" y="${cy - 2}" width="${w}" height="4" rx="2" fill="var(--e)" opacity=".55"><title>${esc(tip)}</title></rect>`;
+        if (k === 'l') {
+          g += `<rect x="${xa}" y="${cy - 2}" width="${w}" height="4" rx="2" fill="var(--e)" opacity=".55"><title>${esc(tip)}</title></rect>`;
+          if (how === 'p') g += `<line x1="${xb}" x2="${xb}" y1="${cy - 6}" y2="${cy + 6}" stroke="var(--e)" stroke-width="2"><title>${esc(tip)}</title></line>`;
+        }
         else {
           const fill = a == null ? 'url(#rtfade)' : 'var(--e)';
           g += k === 'x' ? `<rect x="${xa}" y="${cy - 6}" width="${w}" height="12" rx="3" fill="none" stroke="var(--e)" stroke-width="2" stroke-dasharray="5 3"><title>${esc(tip)}</title></rect>`
