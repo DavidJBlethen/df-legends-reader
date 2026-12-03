@@ -46,6 +46,9 @@ or `--json data.json` for the narrated data.
   in, the dream or prayer behind a poem, the foe a weapon was named for, and the toll of each persecution.
 - **How each life ended**: every dead figure's opening lines say when they died, how, by whose hand and with
   what weapon, where, and in which battle.
+- **The transformed**: those a night creature remade are named by the race they were at each moment (the elf
+  is abducted, the bleak troll goes raiding), their opening lines tell what they were born and what they
+  became, and their loves timeline marks the change and starts the captor's marriage when they were taken.
 - **Family trees** spanning grandparents to children, every box a link, with each child shown under the
   partner they had them with (unmarried co-parents included).
 - **Loves and children over time**: a timeline for each figure with a lane per partner (lovers, marriages,

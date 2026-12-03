@@ -369,6 +369,17 @@ class World:
         self.creature_ids = [str(c.get('creature_id') or '').upper() for c in (P.get('creature_raw', []) if P else [])]
         self.rels = (P.get('historical_event_relationships', []) if P else [])
         self.last_year = max((ival(e.get('year')) for e in self.events.values()), default=0)
+        self._now = None          # (year, seconds) of the event being narrated, so races read as they were then
+        self.transforms = collections.defaultdict(list)   # hid -> [(year, s72, old race, new race, changer)]
+        for e in self.events.values():
+            if e.get('type') == 'changed creature type':
+                h = str(e.get('changee_hfid', e.get('changee')))
+                self.transforms[h].append((ival(e.get('year')), ival(e.get('seconds72')),
+                                           nice(e.get('p_old_race')) or self.race_name(e.get('old_race')),
+                                           nice(e.get('p_new_race')) or self.race_name(e.get('new_race')),
+                                           ival(e.get('changer_hfid', e.get('changer')))))
+        for v in self.transforms.values():
+            v.sort()
         self._ev_cols = collections.defaultdict(list)
         for cid, c in self.cols.items():
             for e in as_list(c.get('event')):
@@ -392,7 +403,13 @@ class World:
             return self.creature_list[i][1 if plural else 0]
         return 'creatures' if plural else 'creature'
 
-    def fig_race(self, hid):
+    def fig_race(self, hid, at=None):
+        """The figure's race; with `at` = (year, seconds), the race they were at that moment."""
+        tf = self.transforms.get(str(hid)) if at else None
+        if tf:
+            for y, s72, old, new, _ in tf:
+                if (at[0], at[1]) < (y, s72):
+                    return old
         f = self.figs.get(str(hid))
         if not f:
             return 'creature'
@@ -473,7 +490,7 @@ class World:
         hid = ival(hid)
         if hid < 0 or str(hid) not in self.figs:
             return None
-        return ('the %s {h:%d}' % (self.fig_race(hid), hid)) if race else '{h:%d}' % hid
+        return ('the %s {h:%d}' % (self.fig_race(hid, self._now), hid)) if race else '{h:%d}' % hid
 
     def S(self, sid):
         sid = ival(sid)
@@ -541,6 +558,14 @@ def join_names(items):
 
 def narrate(w, e):
     """Return sentence text (without date) for an event, with {x:id} link tokens."""
+    w._now = (ival(e.get('year')), ival(e.get('seconds72')))
+    try:
+        return _narrate(w, e)
+    finally:
+        w._now = None
+
+
+def _narrate(w, e):
     t = e.get('type', '')
     H, S, E, A = w.H, w.S, w.E, w.A
     loc = where(w, e)
@@ -1291,7 +1316,9 @@ def death_sentence(w, hid):
     cause = g(e, 'cause', 'death_cause') or ''
     verb = DEATH.get(cause, DEATH.get(cause.replace('_', ' '), 'died (%s)' % nice(cause) if cause else 'died'))
     verb = verb.replace('their', his)
+    w._now = (ival(e.get('year')), ival(e.get('seconds72')))
     slayer = w.H(g(e, 'slayer_hfid', 'slayer_hf'), race=True)
+    w._now = None
     if not slayer and g(e, 'slayer_race'):
         slayer = a_an(w.race_name(e.get('slayer_race')))
     art = g(e, 'artifact_id')
@@ -1334,7 +1361,25 @@ def fig_summary(w, hid, f, kills, held):
         if b < -1:
             born = 'born in the year %d, before recorded history' % b if b > -1000 else 'ancient beyond reckoning'
         alive = d < 0
-        if alive:
+        tf = w.transforms.get(str(hid))
+        if tf:
+            # born one thing, made into another: say so in order
+            when_b = born.replace('born ', ' ', 1) if born.startswith('born ') else ', ' + born
+            parts.append('%s was born %s%s.' % (name, a_an(sexw + tf[0][2] + job), when_b))
+            for y, s72, old, new, by in tf:
+                byw = (' by the %s {h:%d}' % (w.fig_race(by, (y, s72)), by)) if str(by) in w.figs else ''
+                parts.append('In %d, %s was transformed into %s%s.' % (y, w.pro(hid), a_an(new), byw))
+            if alive:
+                a = w.last_year - b if b > -1000 else None
+                if a is not None:
+                    parts.append('%s is %d years old as the chronicle ends.' % (He, a))
+            else:
+                a = d - b if b > -1000 else None
+                parts.append('%s died in %d%s.' % (He, d, (' at the age of %d' % a) if a is not None else ''))
+                how = death_sentence(w, hid)
+                if how:
+                    parts.append(how)
+        elif alive:
             a = w.last_year - b if b > -1000 else None
             parts.append('%s is %s%s, %s%s.' % (name, a_an(sexw + race + job), '', born,
                                                 (' and is %d years old as the chronicle ends' % a) if a is not None and b > -1000 else ''))
@@ -1566,8 +1611,14 @@ def populations(w):
 def pair_index(w):
     """Years of the events that start and end bonds between two figures, keyed by frozenset({a, b})."""
     wed, split, love, unlove, bonds = {}, {}, {}, {}, collections.defaultdict(list)
+    taken = {}    # a night creature's bride or groom has no wedding: the marriage begins when they were taken or changed
     for e in w.events.values():
         t = e.get('type')
+        if t in ('hf abducted', 'changed creature type'):
+            a, b = (g(e, 'snatcher_hfid'), g(e, 'target_hfid')) if t == 'hf abducted' else (g(e, 'changer_hfid', 'changer'), g(e, 'changee_hfid', 'changee'))
+            if a is not None and b is not None:
+                k, y = frozenset((str(a), str(b))), ival(e.get('year'))
+                taken[k] = min(taken.get(k, y), y)
         if t in ('add hf hf link', 'remove hf hf link'):
             a, b = str(g(e, 'hfid', 'hf')), str(g(e, 'hfid_target', 'hf_target'))
             k = frozenset((a, b))
@@ -1586,14 +1637,14 @@ def pair_index(w):
         elif rel in BOND:
             for x, o in ((a, b), (b, a)):
                 bonds[x].append([int(o), y, BOND[rel]])
-    return wed, split, love, unlove, bonds
+    return wed, split, love, unlove, bonds, taken
 
 
 def fig_timeline(w, h, f, idx):
     """{'p': [[partner, [[kind, start, end, how_it_ended], ...]], ...], 'k': [[child, born, died, other parent]], 'b': bonds}.
     kind: m married, x married then divorced, l lovers. start None = before records began.
     how it ended: d partner died, s this figure died, v divorced, p parted (lovers), None still going."""
-    wed, split, love, unlove, bonds = idx
+    wed, split, love, unlove, bonds, taken = idx
     me = str(h)
     my_d = ival(f.get('death_year'))
     links = collections.defaultdict(set)
@@ -1627,6 +1678,8 @@ def fig_timeline(w, h, f, idx):
         segs = []
         married = p in links['spouse'] or p in links['former spouse'] or p in links['deceased spouse'] or k in wed
         ms = wed.get(k)
+        if ms is None and married and k in taken:
+            ms = taken[k]
         dv = split.get(k) if married and p in links['former spouse'] else None
         # each time they fell in love is its own span, ended by parting (or by marriage, or by death)
         spans, open_ = [], None
@@ -1664,6 +1717,8 @@ def fig_timeline(w, h, f, idx):
         out['k'] = kids
     if bonds.get(me):
         out['b'] = sorted(bonds[me], key=lambda b: b[1])
+    if w.transforms.get(me):
+        out['t'] = [[y, a_an(new)] for y, s72, old, new, by in w.transforms[me]]
     return {'rt': out} if 'p' in out or 'k' in out else {}
 
 
