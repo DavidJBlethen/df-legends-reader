@@ -12,7 +12,9 @@ to the next. This reads the XML that Legends mode exports and writes it back out
 
 **In a browser (no installs).** Open the Reader, drop in your `legends.xml` and `legends_plus.xml`, and read.
 Your files never leave your computer: the extractor runs inside the page. A 100-year world takes about
-15 seconds, a 250-year one about 40. Worlds you've read are kept in your browser so they reopen instantly.
+15 seconds, a 250-year one about 40. Worlds you've read are kept in your browser so they reopen instantly,
+along with a compressed copy of their legends files (about a tenth of the size): **Read again** rereads a world
+with the newest version of the Reader, and **Download files** gives the XML back if the originals are gone.
 
 ![The Reader's start screen](docs/reader.png)
 

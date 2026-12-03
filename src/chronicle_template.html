@@ -1141,7 +1141,7 @@ function picker(msg) {
   slab.ondragover = e => { e.preventDefault(); slab.classList.add('over'); };
   slab.ondragleave = () => slab.classList.remove('over');
   slab.ondrop = e => { e.preventDefault(); slab.classList.remove('over'); take(e.dataTransfer.files); };
-  $('#go').onclick = runWorld;
+  $('#go').onclick = () => runWorld();
   showSaved();
 }
 
@@ -1202,17 +1202,20 @@ onmessage = async ev => {
   } catch (e) { postMessage({error: String(e && e.message || e).split('\\n').slice(-3).join(' ')}); }
 };`;
 let worker = null;
-async function runWorld() {
-  $('#go').disabled = true; $('#prog').hidden = false;
+async function runWorld(again) {
+  // `again` = a saved world's kept files, read afresh; otherwise the files just chosen
+  const src0 = again || {legends: picked.legends, plus: picked.plus, lname: picked.legends.name, pname: picked.plus && picked.plus.name};
+  document.querySelectorAll('#go, #lastw button').forEach(b => b.disabled = true); $('#prog').hidden = false;
+  $('#prog').scrollIntoView({block: 'nearest'});
   const bar = $('#pbar'), log = $('#plog');
   const t0 = performance.now();
   try {
     if (!worker) worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], {type: 'text/javascript'})));
     const src = new TextDecoder().decode(Uint8Array.from(atob(PYSRC_B64), c => c.charCodeAt(0)));
     log.textContent = 'Reading your files…'; bar.style.width = '2%';
-    const legends = await picked.legends.arrayBuffer();
-    const plus = picked.plus ? await picked.plus.arrayBuffer() : null;
-    const name = picked.legends.name.replace(/-legends\.xml$/i, '');
+    const legends = again ? await unzipBuf(src0.legends) : await src0.legends.arrayBuffer();
+    const plus = src0.plus ? (again ? await unzipBuf(src0.plus) : await src0.plus.arrayBuffer()) : null;
+    const name = src0.lname.replace(/-legends\.xml$/i, '');
     const json = await new Promise((ok, bad) => {
       worker.onmessage = m => {
         const d = m.data;
@@ -1225,7 +1228,9 @@ async function runWorld() {
     });
     bar.style.width = '100%';
     const data = JSON.parse(json);
-    saveWorld({name: data.world.n + ' (' + name + ')', json, eng: ENGINE, saved: Date.now(), figs: Object.keys(data.figs).length, last: data.world.last});
+    const key = data.world.n + ' (' + name + ')';
+    await saveWorld({name: key, json, eng: ENGINE, saved: Date.now(), figs: Object.keys(data.figs).length, last: data.world.last});
+    if (!again) keepFiles(key, src0);   // in the background: the chronicle opens straight away
     console.log('read in', ((performance.now() - t0) / 1000).toFixed(1), 's');
     location.hash = 'home';
     start(data);
@@ -1237,11 +1242,41 @@ async function runWorld() {
 }
 
 // remember the last world in this browser only
-function idb() { return new Promise((ok, bad) => { const r = indexedDB.open('df-legends', 1); r.onupgradeneeded = () => r.result.createObjectStore('w'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); }
+// store 'w': each world's chronicle; store 'x': the legends files it was read from, gzipped, so it can be read again
+function idb() { return new Promise((ok, bad) => { const r = indexedDB.open('df-legends', 2); r.onupgradeneeded = () => { for (const n of ['w', 'x']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); }
+const zip = f => new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+const unzip = b => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+const unzipBuf = async b => (await unzip(b)).arrayBuffer();
+async function keepFiles(key, src) {
+  if (typeof CompressionStream === 'undefined') return;
+  try {
+    try { await navigator.storage?.persist?.(); } catch (e) {}
+    const v = {lname: src.lname, pname: src.pname || null, legends: await zip(src.legends), plus: src.plus ? await zip(src.plus) : null};
+    const db = await idb(); await req(db.transaction('x', 'readwrite').objectStore('x').put(v, key));
+    showSaved();
+  } catch (e) { console.warn('could not keep the legends files', e); }
+}
+async function getFiles(key) { try { const db = await idb(); return await req(db.transaction('x').objectStore('x').get(key)); } catch (e) { return null; } }
+async function fileSizes() {
+  try {
+    const db = await idb(); const st = db.transaction('x').objectStore('x');
+    const [k, v] = await Promise.all([req(st.getAllKeys()), req(st.getAll())]);
+    return Object.fromEntries(k.map((key, i) => [key, v[i].legends.size + (v[i].plus ? v[i].plus.size : 0)]));
+  } catch (e) { return {}; }
+}
+async function downloadFiles(key) {
+  const f = await getFiles(key); if (!f) return;
+  for (const [b, n] of [[f.legends, f.lname], [f.plus, f.pname]]) {
+    if (!b) continue;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await unzip(b)); a.download = n;
+    document.body.appendChild(a); a.click(); a.remove();
+    const u = a.href; setTimeout(() => URL.revokeObjectURL(u), 60000);
+  }
+}
 // saved worlds live in this browser only, one entry per world file
 const req = r => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 async function saveWorld(v) { try { const db = await idb(); await req(db.transaction('w', 'readwrite').objectStore('w').put(v, v.name)); } catch (e) {} }
-async function removeWorld(k) { try { const db = await idb(); await req(db.transaction('w', 'readwrite').objectStore('w').delete(k)); } catch (e) {} }
+async function removeWorld(k) { try { const db = await idb(); const tx = db.transaction(['w', 'x'], 'readwrite'); await req(tx.objectStore('w').delete(k)); await req(tx.objectStore('x').delete(k)); } catch (e) {} }
 async function listWorlds() {
   try {
     const db = await idb();
@@ -1255,11 +1290,18 @@ async function listWorlds() {
 }
 async function showSaved() {
   const box = $('#lastw'); if (!box) return;
-  const ws = await listWorlds();
+  const [ws, kept] = await Promise.all([listWorlds(), fileSizes()]);
   if (!ws.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<h2>Saved in this browser</h2><table class="list"><tbody>${ws.map((w, i) => `<tr>
-      <td><button class="btn" data-open="${i}" style="text-align:left">${esc(w.name)}</button>${w.saved ? `<br><small class="meta">${w.figs ? w.figs.toLocaleString() + ' figures, ' : ''}${w.last ? w.last + ' years, ' : ''}read ${new Date(w.saved).toLocaleDateString()}</small>` : ''}${HAS_PY && w.eng !== ENGINE ? `<br><small class="stale">Read by an older version of the reader. Choose its files again to see everything added since.</small>` : ''}</td>
-      <td class="n"><button class="btn" data-del="${i}" aria-label="Remove ${esc(w.name)}">Remove</button></td></tr>`).join('')}</tbody></table>`;
+  const mb = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB' : Math.ceil(n / 1e3) + ' KB';
+  box.innerHTML = `<h2>Saved in this browser</h2><table class="list"><tbody>${ws.map((w, i) => {
+      const has = w.key in kept, stale = HAS_PY && w.eng !== ENGINE;
+      return `<tr>
+      <td><button class="btn" data-open="${i}" style="text-align:left">${esc(w.name)}</button>${w.saved ? `<br><small class="meta">${w.figs ? w.figs.toLocaleString() + ' figures, ' : ''}${w.last ? w.last + ' years, ' : ''}read ${new Date(w.saved).toLocaleDateString()}${has ? ` · files kept (${mb(kept[w.key])})` : ''}</small>` : ''}${stale ? `<br><small class="stale">Read by an older version of the reader. ${has ? 'Read it again' : 'Choose its files again'} to see everything added since.</small>` : ''}
+        ${has && HAS_PY ? `<div class="ctrl" style="margin:6px 0 0"><button class="btn" data-again="${i}">Read again</button><button class="btn" data-dl="${i}">Download files</button></div>` : ''}</td>
+      <td class="n"><button class="btn" data-del="${i}" aria-label="Remove ${esc(w.name)}">Remove</button></td></tr>`; }).join('')}</tbody></table>
+    ${Object.keys(kept).length ? '' : '<p class="meta">Worlds read from now on also keep their legends files here, compressed, so you can read them again or download them even if the originals are gone.</p>'}`;
+  box.querySelectorAll('[data-again]').forEach(b => b.onclick = async () => { const f = await getFiles(ws[+b.dataset.again].key); if (f) runWorld(f); });
+  box.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'Preparing…'; await downloadFiles(ws[+b.dataset.dl].key); b.disabled = false; b.textContent = 'Download files'; });
   box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { try { location.hash = 'home'; start(JSON.parse(ws[+b.dataset.open].json)); } catch (e) { fail(e); } });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { b.disabled = true; await removeWorld(ws[+b.dataset.del].key); showSaved(); });
 }
