@@ -1848,12 +1848,31 @@ def fig_intrigue(w, hid, f):
 
     def row(h):
         return ties.setdefault(str(h), [[], [], [], 0])
+    def bond(o, k):
+        r = row(o)
+        for a, b in (('lover', 'former lover'), ('former lover', 'lover')):   # the latest word on a love affair wins
+            if BOND[k] == a and b in r[0]:
+                r[0].remove(b)
+        if BOND[k] not in r[0]:
+            r[0].append(BOND[k])
+            r[3] += 0 if k == 'childhood_friend' else 40
     for v in as_list(f.get('vague_relationship')):
         if isinstance(v, dict) and w.H(v.get('hfid')):
             for k in v:
                 if k in BOND:
-                    row(v['hfid'])[0].append(BOND[k])
-                    row(v['hfid'])[3] += 0 if k == 'childhood_friend' else 40
+                    bond(v['hfid'], k)
+    # most exports keep bonds only as relationship events (legends_plus)
+    idx = getattr(w, '_rel_idx', None)
+    if idx is None:
+        idx = w._rel_idx = collections.defaultdict(list)
+        for r in w.rels:
+            a, b, k = str(r.get('source_hf')), str(r.get('target_hf')), r.get('relationship')
+            if k in BOND:
+                idx[a].append((b, k))
+                idx[b].append((a, k))
+    for o, k in idx.get(str(hid), []):
+        if w.H(o):
+            bond(o, k)
     for key, met in (('relationship_profile_hf_visual', True), ('relationship_profile_hf_historical', False)):
         for p in as_list(f.get(key)):
             if not isinstance(p, dict) or not w.H(p.get('hf_id')):
