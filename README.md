@@ -56,6 +56,9 @@ or `--json data.json` for the narrated data.
   everyone who is a vampire, werebeast or necromancer or carries some other power.
 - **A world map** drawn from the export's terrain, rivers, roads and peaks, every site coloured by its people.
   Site, realm and war pages zoom in to what matters.
+- **Residents and losses** for every site and realm: recorded figures living there or belonging to it, year by
+  year, with deaths, soldiers lost in battle, peoples taken in, and every attack, raid and conquest marked, plus
+  each realm's head count at the chronicle's end. (The export keeps no full population history.)
 - **Battles** with each side's forces and losses; **wars** with a timeline of their battles and a map of where
   they were fought.
 

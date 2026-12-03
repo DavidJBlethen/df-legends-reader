@@ -340,12 +340,14 @@ function entityPage(k, id) {
   } else if (k === 's') {
     head += `<p class="meta">${esc(cap(o.t || 'site'))}${o.rc ? ' · ' + esc(o.rc) : ''}${o.xy ? ` · at ${o.xy[0]}, ${o.xy[1]}` : ''}</p>`;
     act = activityBand(o.ev);
+    if (o.pop) { vis += popView(o, false); after.push(() => { const draw = () => { const d = $('details[data-fold=pop]'); if (d && d.open && $('#popc')) popChart($('#popc'), o); }; draw(); const d = $('details[data-fold=pop]'); if (d) d.addEventListener('toggle', draw); }, wireFolds); }
     if (o.xy && D.map) { vis += `<h2>Where it lies</h2><div class="map" id="wmap"></div>${mapLegend()}`; after.push(() => worldMap($('#wmap'), {ring: o.xy, focus: [o.xy], pad: 16, label: o.n})); }
   } else if (k === 'e') {
     head += `<p class="meta">${esc(cap(((o.r ? o.r + ' ' : '') + (o.t || 'group'))))}</p>`;
     act = activityBand(o.ev);
     const held = Object.entries(D.sites).filter(([, s]) => s.xy && (String(s.cv) === String(id) || String(s.ow) === String(id))).map(([sid]) => sid);
     if (o.ten && o.ten.length) { vis += officesView(o); after.push(() => { const el = $('#offc'); if (!el) return; officesChart(el, o, false); const b = $('#offall'); if (b) b.onclick = () => { officesChart(el, o, true); b.remove(); }; }); }
+    if (o.pop) { vis += popView(o, true); after.push(() => { const draw = () => { const d = $('details[data-fold=pop]'); if (d && d.open && $('#popc')) popChart($('#popc'), o); }; draw(); const d = $('details[data-fold=pop]'); if (d) d.addEventListener('toggle', draw); }, wireFolds); }
     if (held.length && D.map) { vis += `<h2>Its lands</h2><p class="meta">${held.length} ${held.length === 1 ? 'site' : 'sites'} highlighted</p><div class="map" id="wmap"></div>${mapLegend()}`; after.push(() => worldMap($('#wmap'), {highlight: held, focus: held.map(s => D.sites[s].xy), pad: 6})); }
   } else if (k === 'a') {
     head += `<p class="meta">${esc(cap(o.t || 'artifact'))}</p>`;
@@ -724,7 +726,62 @@ function relTimeline(el, id) {
     el.style.height = H + "px";
     s.innerHTML = g;
   };
-  if (el.__ro) el.__ro.disconnect(); el.__ro = new ResizeObserver(draw); el.__ro.observe(s);
+  draw(); if (el.__ro) el.__ro.disconnect(); el.__ro = new ResizeObserver(draw); el.__ro.observe(s);
+}
+// residents (or members) over time, with deaths and battle losses beneath and blows marked above
+function popView(o, realm) {
+  const p = o.pop;
+  if (!p || !(p.r || p.d || p.f)) return '';
+  const sum = a => (a || []).reduce((t, x) => t + x[1], 0);
+  const who = realm ? 'members' : 'residents';
+  const bits = [];
+  if (p.r) { const pk = Math.max(...p.r); bits.push(`a peak of ${pk.toLocaleString()} recorded ${who} in ${p.r0 + p.r.indexOf(pk)}`); }
+  if (p.d) bits.push(`${sum(p.d).toLocaleString()} recorded deaths`);
+  if (p.f) bits.push(`${sum(p.f).toLocaleString()} soldiers lost in battle`);
+  if (p.in) bits.push(`${sum(p.in).toLocaleString()} newcomers taken in`);
+  if (p.x) bits.push(`${p.x.length} ${p.x.length === 1 ? 'blow' : 'blows'} suffered`);
+  const now = p.now ? `<p class="meta">At the chronicle’s end it counts ${p.now.map(([r, n]) => `${n.toLocaleString()} ${esc(r)}`).join(', ')}.</p>` : '';
+  return fold('pop', realm ? 'Members and losses' : 'Residents and losses', '', `<p class="meta">${cap(bits.join(' · '))}</p>${now}<div class="fig" id="popc" style="height:230px"><svg role="img" aria-label="${who} and losses per year"></svg></div><p class="meta">The line is ${realm ? 'recorded figures who belonged to it' : 'recorded figures living here'}, year by year; the export keeps no full head count, so ordinary folk aren’t in it. Bars beneath are deaths (red) and soldiers lost in battle (dark red)${p.in ? ', green bars above are peoples who joined' : ''}, and ▼ marks attacks, raids and conquests. Click a year to read it.</p>`, true);
+}
+function popChart(el, o) {
+  const p = o.pop, s = el.querySelector('svg'), last = D.world.last;
+  const ys = [];
+  if (p.r) ys.push(p.r0, p.r0 + p.r.length - 1);
+  ['d', 'f', 'in', 'x'].forEach(k => (p[k] || []).forEach(a => ys.push(a[0])));
+  const y0 = Math.max(1, Math.min(...ys)), y1 = Math.max(last, ...ys);
+  const by = k => { const m = new Map(); (p[k] || []).forEach(([y, n]) => m.set(y, (m.get(y) || 0) + n)); return m; };
+  const d = by('d'), f = by('f'), inn = by('in');
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight; if (W < 120) return;
+    const L = 40, R = 10, T = 16, B = 24, mid = Math.round((H - T - B) * 0.62) + T;
+    const n = y1 - y0 + 1, bw = (W - L - R) / n, x = y => L + (y - y0) * bw;
+    const rMax = Math.max(1, ...(p.r || [0]), ...[...inn.values()]);
+    const lMax = Math.max(1, ...[...d.keys(), ...f.keys()].map(y => (d.get(y) || 0) + (f.get(y) || 0)));
+    const up = v => v / rMax * (mid - T), down = v => v / lMax * (H - B - mid - 4);
+    let g = `<line x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}" stroke="var(--rule)"/>`;
+    for (let y = y0; y <= y1; y++) {
+      const dd = d.get(y) || 0, ff = f.get(y) || 0, ii = inn.get(y) || 0;
+      if (ii) g += `<rect x="${x(y)}" y="${mid - up(ii)}" width="${Math.max(1, bw - 1)}" height="${up(ii)}" fill="var(--s)" opacity=".7"/>`;
+      if (dd) g += `<rect x="${x(y)}" y="${mid + 1}" width="${Math.max(1, bw - 1)}" height="${down(dd)}" fill="var(--c)"/>`;
+      if (ff) g += `<rect x="${x(y)}" y="${mid + 1 + down(dd)}" width="${Math.max(1, bw - 1)}" height="${down(ff)}" fill="var(--c)" opacity=".5"/>`;
+    }
+    if (p.r) {
+      const pts = p.r.map((v, i) => `${(x(p.r0 + i) + bw / 2).toFixed(1)},${(mid - up(v)).toFixed(1)}`);
+      g += `<polygon points="${x(p.r0) + bw / 2},${mid} ${pts.join(' ')} ${x(p.r0 + p.r.length - 1) + bw / 2},${mid}" fill="var(--h)" opacity=".15"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--h)" stroke-width="2"/>`;
+    }
+    const xs = new Map(); (p.x || []).forEach(([y, what]) => xs.set(y, [...(xs.get(y) || []), what]));
+    xs.forEach((list, y) => g += `<text x="${x(y) + bw / 2}" y="${T - 3}" text-anchor="middle" style="fill:var(--c)" font-size="11">▼</text>`);
+    for (let y = y0; y <= y1; y++) {
+      const r = p.r && y >= p.r0 && y < p.r0 + p.r.length ? p.r[y - p.r0] : null;
+      const tip = [`Year ${y}`, r != null ? `${r} recorded` : '', d.get(y) ? `${d.get(y)} died` : '', f.get(y) ? `${f.get(y)} fell in battle` : '', inn.get(y) ? `${inn.get(y)} joined` : '', ...(xs.get(y) || [])].filter(Boolean).join(' · ');
+      g += `<a href="#year-${y}"><rect x="${x(y)}" y="0" width="${bw}" height="${H - B}" fill="transparent"><title>${esc(tip)}</title></rect></a>`;
+    }
+    const step = n <= 12 ? 1 : W < 520 ? Math.ceil(n / 4 / 10) * 10 : Math.ceil(n / 8 / 5) * 5;
+    for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) g += `<text x="${x(y) + bw / 2}" y="${H - 6}" text-anchor="middle">${y}</text>`;
+    g += `<text x="${L - 6}" y="${T + 10}" text-anchor="end">${rMax}</text><text x="${L - 6}" y="${mid + 4}" text-anchor="end">0</text><text x="${L - 6}" y="${H - B}" text-anchor="end">${lMax}</text>`;
+    s.innerHTML = g;
+  };
+  draw(); if (el.__ro) el.__ro.disconnect(); el.__ro = new ResizeObserver(draw); el.__ro.observe(s);
 }
 function victimsView(f) {
   if (!f.kr) return '';

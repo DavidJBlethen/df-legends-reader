@@ -1375,6 +1375,143 @@ def fig_summary(w, hid, f, kills, held):
     return ' '.join(parts)
 
 
+# ---- residents and losses over time, for site and realm pages ----
+# The export has no population history (sites have no counts at all; realms get one count at the end), so this
+# follows what is dated: recorded figures settling in and leaving a site, or joining and leaving a realm; deaths;
+# soldiers lost in battle; peoples who arrived; and attacks, raids and conquests.
+BLOW = {'attacked site': 'attacked', 'plundered site': 'plundered', 'destroyed site': 'destroyed',
+        'site taken over': 'taken over', 'new site leader': 'conquered', 'hf attacked site': 'attacked by a beast',
+        'hf destroyed site': 'ravaged by a beast', 'reclaim site': 'reclaimed'}
+
+
+def populations(w):
+    if getattr(w, '_pops_cache', None):
+        return w._pops_cache
+    last = w.last_year
+    evs = sorted(w.events.values(), key=lambda e: (ival(e.get('year')), ival(e.get('seconds72')), ival(e.get('id'))))
+    death = {h: ival(f.get('death_year')) for h, f in w.figs.items()}
+    res = collections.defaultdict(lambda: collections.Counter())      # site -> year -> residents
+    mem = collections.defaultdict(lambda: collections.Counter())      # realm -> year -> members
+    died = {'s': collections.defaultdict(collections.Counter), 'e': collections.defaultdict(collections.Counter)}
+    fell = {'s': collections.defaultdict(collections.Counter), 'e': collections.defaultdict(collections.Counter)}
+    came = {'s': collections.defaultdict(collections.Counter), 'e': collections.defaultdict(collections.Counter)}
+    blows = {'s': collections.defaultdict(list), 'e': collections.defaultdict(list)}
+
+    def span(counter, start, end):
+        for y in range(max(start, 1), (end if end is not None and end >= 0 else last + 1)):
+            counter[y] += 1
+
+    # where each figure lived: from settling somewhere until the next move or death
+    home = {}
+    member_since = collections.defaultdict(dict)
+    for e in evs:
+        t, y = e.get('type'), ival(e.get('year'))
+        if t == 'change hf state':
+            h = str(g(e, 'hfid'))
+            st = e.get('state')
+            if st == 'visiting':
+                continue
+            if h in home:
+                s0, y0 = home.pop(h)
+                span(res[s0], y0, y)
+            sid = ival(g(e, 'site_id'))
+            if st == 'settled' and sid >= 0:
+                home[h] = (str(sid), y)
+        elif t in ('add hf entity link', 'remove hf entity link') and e.get('link_type') == 'member':
+            h, en = str(g(e, 'hfid', 'histfig')), str(g(e, 'civ_id', 'civ'))
+            if t.startswith('add'):
+                member_since[h].setdefault(en, y)
+            elif en in member_since[h]:
+                span(mem[en], member_since[h].pop(en), y)
+                member_since[h][en + ':done'] = y
+        elif t == 'hf died':
+            h = str(g(e, 'hfid', 'victim_hf'))
+            sid = ival(g(e, 'site_id', 'site'))
+            if sid >= 0:
+                died['s'][str(sid)][y] += 1
+            for l in as_list(w.figs.get(h, {}).get('entity_link')):
+                if isinstance(l, dict) and l.get('link_type') in ('member', 'former member'):
+                    died['e'][str(l.get('entity_id'))][y] += 1
+        elif t == 'regionpop incorporated into entity':
+            n = ival(g(e, 'pop_number_moved'), 0)
+            if ival(g(e, 'site_id')) >= 0:
+                came['s'][str(g(e, 'site_id'))][y] += n
+            if ival(g(e, 'join_entity_id')) >= 0:
+                came['e'][str(g(e, 'join_entity_id'))][y] += n
+        if t in BLOW and ival(g(e, 'site_id')) >= 0:
+            blows['s'][str(g(e, 'site_id'))].append([y, BLOW[t]])
+            dfn = ival(g(e, 'defender_civ_id', 'site_civ_id'))
+            if dfn >= 0:
+                blows['e'][str(dfn)].append([y, BLOW[t] + ' at ' + w.site_name(g(e, 'site_id'))])
+    for h, (s0, y0) in home.items():
+        span(res[s0], y0, death.get(h))
+    # members with no dated joining were members from birth (or from the start of records)
+    for h, f in w.figs.items():
+        for l in as_list(f.get('entity_link')):
+            if not isinstance(l, dict) or l.get('link_type') not in ('member', 'former member'):
+                continue
+            en = str(l.get('entity_id'))
+            if en in member_since[h]:
+                continue
+            if en + ':done' in member_since[h]:
+                continue
+            if l.get('link_type') == 'former member' and death.get(h, -1) < 0:
+                continue    # left at some unrecorded time
+            start = member_since[h].get(en, max(ival(f.get('birth_year')), 1))
+            span(mem[en], start, death.get(h))
+        for en, y0 in list(member_since[h].items()):
+            if not en.endswith(':done'):
+                span(mem[en], y0, death.get(h))
+    # soldiers lost in battle, by the site fought at and by the realm each squad came from
+    pop_civ = {str(k): str(v.get('civ_id')) for k, v in w.pops.items()}
+    for c in w.cols.values():
+        if c.get('type') != 'battle':
+            continue
+        y = ival(c.get('start_year'))
+        tot = 0
+        for side in ('attacking', 'defending'):
+            for p, d in zip(as_list(c.get(side + '_squad_entity_pop')), as_list(c.get(side + '_squad_deaths'))):
+                d = ival(d, 0)
+                tot += d
+                if d and pop_civ.get(str(p)):
+                    fell['e'][pop_civ[str(p)]][y] += d
+        if tot and ival(c.get('site_id')) >= 0:
+            fell['s'][str(c.get('site_id'))][y] += tot
+    for c in w.cols.values():
+        if c.get('type') == 'beast attack' and ival(c.get('site_id')) >= 0:
+            blows['s'][str(c.get('site_id'))].append([ival(c.get('start_year')), 'beast attack'])
+    now = collections.defaultdict(list)
+    for p in w.pops.values():
+        for r in as_list(p.get('race')):
+            name, _, n = str(r).rpartition(':')
+            if name and ival(n, 0) > 0:
+                now[str(p.get('civ_id'))].append([w.race_name(name, plural=True), ival(n)])
+
+    def pack(series, kind, key):
+        out = {}
+        s = series.get(key)
+        if s:
+            y0 = min(s)
+            out['r0'], out['r'] = y0, [s.get(y, 0) for y in range(y0, max(s) + 1)]
+        for code, src in (('d', died), ('f', fell), ('in', came)):
+            if src[kind].get(key):
+                out[code] = sorted([y, n] for y, n in src[kind][key].items() if n)
+        if blows[kind].get(key):
+            out['x'] = sorted(blows[kind][key])
+        return out
+    out = {'s': {}, 'e': {}}
+    for kind, series in (('s', res), ('e', mem)):
+        keys = set(series) | set(died[kind]) | set(fell[kind]) | set(came[kind]) | set(blows[kind])
+        for k in keys:
+            v = pack(series, kind, k)
+            if kind == 'e' and now.get(k):
+                v['now'] = sorted(now[k], key=lambda x: -x[1])
+            if v:
+                out[kind][k] = v
+    w._pops_cache = out
+    return out
+
+
 # ---- a figure's loves and children over time, for the relationship timeline ----
 def pair_index(w):
     """Years of the events that start and end bonds between two figures, keyed by frozenset({a, b})."""
@@ -2164,6 +2301,11 @@ def build(w, log=print):
         years[ev[0]].append(i)
     for y in years:
         years[y].sort(key=lambda i: (ev_out[i][1], i))
+    # --- residents and losses over time ---
+    for kind, table in (('s', sites), ('e', ents)):
+        for k, v in populations(w)[kind].items():
+            if int(k) in table:
+                table[int(k)]['pop'] = v
     # --- highlights ---
     era = [{'n': title(x.get('name')), 'y': ival(x.get('start_year'))} for x in w.eras]
     return {
