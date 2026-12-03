@@ -44,6 +44,8 @@ or `--json data.json` for the narrated data.
 - **The why behind the drama**: what swayed or thwarted each bribe and recruitment (a target's fearlessness,
   greed or contempt for the law), who framed whom, what disguise a trickster wore, which war a theft happened
   in, the dream or prayer behind a poem, the foe a weapon was named for, and the toll of each persecution.
+- **How each life ended**: every dead figure's opening lines say when they died, how, by whose hand and with
+  what weapon, where, and in which battle.
 - **Family trees** spanning grandparents to children, every box a link, with each child shown under the
   partner they had them with (unmarried co-parents included).
 - **Loves and children over time**: a timeline for each figure with a lane per partner (lovers, marriages,

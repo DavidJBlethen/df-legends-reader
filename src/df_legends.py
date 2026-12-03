@@ -1276,6 +1276,39 @@ def uniq(xs):
     return out
 
 
+def death_sentence(w, hid):
+    """'In late autumn of 74, he was struck down by X with Y in Z, during the Battle of W.' or None."""
+    idx = getattr(w, '_death_idx', None)
+    if idx is None:
+        idx = w._death_idx = {}
+        for eid, e in w.events.items():
+            if e.get('type') == 'hf died':
+                idx.setdefault(str(g(e, 'hfid', 'victim_hf')), (eid, e))
+    if str(hid) not in idx:
+        return None
+    eid, e = idx[str(hid)]
+    he, his = w.pro(hid), w.pro(hid, 'pos')
+    cause = g(e, 'cause', 'death_cause') or ''
+    verb = DEATH.get(cause, DEATH.get(cause.replace('_', ' '), 'died (%s)' % nice(cause) if cause else 'died'))
+    verb = verb.replace('their', his)
+    slayer = w.H(g(e, 'slayer_hfid', 'slayer_hf'), race=True)
+    if not slayer and g(e, 'slayer_race'):
+        slayer = a_an(w.race_name(e.get('slayer_race')))
+    art = g(e, 'artifact_id')
+    if slayer and art and ival(art) >= 0 and w.A(art):
+        slayer += ' with ' + w.A(art)
+    by = (' by ' + slayer) if slayer and verb.startswith('was') else (', killed by ' + slayer) if slayer else ''
+    rank = {'battle': 0, 'duel': 1, 'beast attack': 2, 'site conquered': 3, 'abduction': 4, 'war': 5}
+    cols = sorted((c for c in w._ev_cols.get(str(eid), []) if w.cols[c].get('type') in rank
+                   and (w.cols[c].get('type') != 'beast attack' or w.cols[c].get('name'))),   # an unnamed rampage only repeats who and where
+                  key=lambda c: rank[w.cols[c].get('type')])
+    during = (', during ' + w.C(cols[0])) if cols and w.C(cols[0]) else ''
+    season = when(e.get('year'), e.get('seconds72'))      # the blurb already gives the year
+    season = season.rsplit(' of ', 1)[0] + ', ' if ' of ' in season else ''
+    s = '%s%s %s%s%s%s.' % (season, he, verb, by, where(w, e), during)
+    return s[0].upper() + s[1:]
+
+
 def fig_summary(w, hid, f, kills, held):
     name = w.fig_name(hid)
     race = w.fig_race(hid)
@@ -1309,6 +1342,9 @@ def fig_summary(w, hid, f, kills, held):
             a = d - b if b > -1000 else None
             parts.append('%s was %s, %s, and died in %d%s.' % (name, a_an(sexw + race + job), born, d,
                                                               (' at the age of %d' % a) if a is not None else ''))
+            how = death_sentence(w, hid)
+            if how:
+                parts.append(how)
         if f.get('sphere'):
             parts.append('%s is associated with %s.' % (He, join_names(as_list(f.get('sphere')))))
     # family
